@@ -54,17 +54,17 @@ class TermUtil::Terminal
     when 6
       row, col = report_position
       csi_reply { |io| io << '?' << row << ';' << col << ';' << @page + 1 << 'R' }
-    when 15 then csi_reply { |io| io << "?13n" }
-    when 25 then csi_reply { |io| io << "?20n" }
-    when 26 then csi_reply { |io| io << "?27;1;0;0n" }
+    when 15     then csi_reply { |io| io << "?13n" }
+    when 25     then csi_reply { |io| io << "?20n" }
+    when 26     then csi_reply { |io| io << "?27;1;0;0n" }
     when 53, 55 then csi_reply { |io| io << "?53n" }
-    when 56 then csi_reply { |io| io << "?57;0n" }
-    when 62 then csi_reply { |io| io << "0*{" }
-    when 63 then dcs_reply { |io| io << p[1] << "!~0000" }
-    when 75 then csi_reply { |io| io << "?70n" }
-    when 85 then csi_reply { |io| io << "?83n" }
-    when 996 then color_scheme_report
-    when 998 then visibility_report
+    when 56     then csi_reply { |io| io << "?57;0n" }
+    when 62     then csi_reply { |io| io << "0*{" }
+    when 63     then dcs_reply { |io| io << p[1] << "!~0000" }
+    when 75     then csi_reply { |io| io << "?70n" }
+    when 85     then csi_reply { |io| io << "?83n" }
+    when 996    then color_scheme_report
+    when 998    then visibility_report
     end
   end
 

@@ -60,7 +60,7 @@ class TermUtil::Terminal
 
   # Scrolled regions (OSC 2254) a screen holds at most; the query reply
   # reports it as `n`.
-  SMOOTH_MAX = 4
+  SMOOTH_MAX           =              4
   private SMOOTH_LIMIT = 2147483647_i64
   private SMOOTH_KEYS  = "aixywhokpdPe"
   # The keys each action takes, besides `a` and `i`.
@@ -115,7 +115,7 @@ class TermUtil::Terminal
            when 'P', 'd'
              (n = v.to_i64?) && n.abs <= SMOOTH_LIMIT
            when 'k' then (n = v.to_i?) && n > 0
-           else               (n = v.to_i?) && n >= 0
+           else          (n = v.to_i?) && n >= 0
            end
       return unless ok
       keys[k] = v
@@ -284,11 +284,11 @@ class TermUtil::Terminal
 
   private def smooth_default?(action : String, k : Char, v : String) : Bool
     case k
-    when 'x', 'y', 'k' then v.to_i? == 1
+    when 'x', 'y', 'k'      then v.to_i? == 1
     when 'w', 'h', 'p', 'd' then v.to_i? == 0
-    when 'o' then v == "v"
-    when 'P' then action != "s" && v.to_i64? == 0
-    else          false
+    when 'o'                then v == "v"
+    when 'P'                then action != "s" && v.to_i64? == 0
+    else                         false
     end
   end
 

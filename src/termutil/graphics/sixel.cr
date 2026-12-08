@@ -9,8 +9,8 @@ class TermUtil::Terminal
   # background with P2 0 or 2).
   struct SixelDecoder
     # The widest and highest image decoded.
-    MAX_SIDE = 10_000
-    REGISTERS = 1024
+    MAX_SIDE  = 10_000
+    REGISTERS =   1024
 
     # VT340 default registers as RGB percentages.
     private VT340 = {

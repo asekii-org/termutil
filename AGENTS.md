@@ -38,9 +38,9 @@ The full API is in `README.md` ("API reference").
   the line closed; `#write(data)` never blocks (rest waits for `#flush`);
   `#resize`, `#wait`, `#close`.
 - Programs get `TERM=xterm-256color`, `COLORTERM=truecolor`,
-  `TERM_PROGRAM=asekii` and `TERM_PROGRAM_VERSION`; variables of other
-  terminals (`KITTY_*`, `WEZTERM_*`, `WT_SESSION`, …) are dropped unless
-  *env* sets them.
+  `TERM_PROGRAM` and `TERM_PROGRAM_VERSION` (`Terminal.program_name`,
+  `Terminal.program_version`); variables of other terminals (`KITTY_*`,
+  `WEZTERM_*`, `WT_SESSION`, …) are dropped unless *env* sets them.
 - `#foreground_pid`, `#foreground_argv`, `#foreground_cwd`,
   `PTY.process_argv(pid)`, `PTY.process_cwd(pid)` read `/proc`; nil when
   unknown.
@@ -68,7 +68,10 @@ The full API is in `README.md` ("API reference").
 
 ## Gotchas
 
-- `XTVERSION` replies `asekii-term(<termutil version>)`.
+- Set `Terminal.program_name = "myapp"` and `Terminal.program_version`
+  once at start-up: XTVERSION replies `myapp-term(<version>)` and spawned
+  programs see `TERM_PROGRAM=myapp`. They default to `termutil` and the
+  shard's version, and hold for every terminal and PTY.
 - `ForegroundChanged` events come only after the program writes and at
   most every 100 ms.
 - `CommandFinished#exit_code` is nil when the shell sent none;

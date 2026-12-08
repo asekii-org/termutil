@@ -59,7 +59,7 @@ module TermUtil::Tmux
   # while tmux runs.
   class Session
     # Keys of one `send-keys` command.
-    private KEYS_CHUNK = 256
+    private KEYS_CHUNK     = 256
     private WINDOWS_FORMAT = "\#{window_id} \#{window_active} \#{window_zoomed_flag} \#{window_layout} \#{window_name}"
     private PANE_FORMAT    = "\#{cursor_x} \#{cursor_y} \#{alternate_on} \#{history_size}"
 

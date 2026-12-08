@@ -67,9 +67,10 @@ module TermUtil
     # Starts *argv* (nil: the user's shell) on a new line of *cols* x
     # *rows* cells, in *dir*, with *env* added to the environment and
     # `TERM` set to *term*. The program gets `COLORTERM=truecolor`,
-    # `TERM_PROGRAM=asekii` and `TERM_PROGRAM_VERSION`, and none of the
-    # variables other terminals set (`KITTY_*`, `WEZTERM_*`, `WT_SESSION`,
-    # `LC_TERMINAL`, `TERM_FEATURES` and the like); *env* may set them.
+    # `TERM_PROGRAM` and `TERM_PROGRAM_VERSION` (`Terminal.program_name`,
+    # `Terminal.program_version`), and none of the variables other
+    # terminals set (`KITTY_*`, `WEZTERM_*`, `WT_SESSION`, `LC_TERMINAL`,
+    # `TERM_FEATURES` and the like); *env* may set them.
     #
     # Raises `IO::Error` when the line cannot be opened or the process not
     # started. A program that cannot be executed exits with 127.
@@ -82,8 +83,8 @@ module TermUtil
       vars.reject! { |k, _| UNSET.includes?(k) || UNSET_PREFIXES.any? { |pre| k.starts_with?(pre) } }
       vars["TERM"] = term
       vars["COLORTERM"] = "truecolor"
-      vars["TERM_PROGRAM"] = "asekii"
-      vars["TERM_PROGRAM_VERSION"] = Terminal::VERSION
+      vars["TERM_PROGRAM"] = Terminal.program_name
+      vars["TERM_PROGRAM_VERSION"] = Terminal.program_version
       vars.merge!(env) if env
       path = Process.find_executable(list[0], vars["PATH"]?, dir || Dir.current) || list[0]
 

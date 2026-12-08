@@ -327,8 +327,13 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
     `#resume_token`); *file_transfer* passes kitty file transfer commands (OSC
     5113) on as `Event::FileTransfer`, else they are ignored.
   VERSION                    the shard's version (from shard.yml at compile
-                             time), which XTVERSION reports: `DCS > |
-                             asekii-term(version) ST`
+                             time), the default of .program_version
+  .program_name : String     (class property) the embedding program's name,
+                             "termutil" by default: XTVERSION replies `DCS >
+                             | name-term(version) ST`, PTY#spawn sets
+                             TERM_PROGRAM; set it once, for every terminal
+  .program_version : String  (class property) its version, VERSION by
+                             default: XTVERSION, TERM_PROGRAM_VERSION
 
 Modes (terminal/modes.cr)
   enum Mode: terminal modes, set and reset with SM/RM (ANSI) and DECSET/DECRST
@@ -924,7 +929,8 @@ PTY (pty/pty.cr)
                              line of *cols* x *rows* cells, in *dir*, with
                              *env* added to the environment and `TERM` set to
                              *term*. Sets `COLORTERM=truecolor`,
-                             `TERM_PROGRAM=asekii`, `TERM_PROGRAM_VERSION`
+                             `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`
+                             (Terminal.program_name, .program_version)
                              and drops other terminals' variables (`KITTY_*`,
                              `WEZTERM_*`, `WT_SESSION`, `LC_TERMINAL`,
                              `TERM_FEATURES`, …); *env* may set them. Raises

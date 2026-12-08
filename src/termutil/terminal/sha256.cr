@@ -59,7 +59,6 @@ module TermUtil
       res
     end
 
-
     @[AlwaysInline]
     private def self.rotr(x : UInt32, n : Int32) : UInt32
       (x >> n) | (x << (32 - n))

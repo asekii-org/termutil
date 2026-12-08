@@ -21,7 +21,7 @@ module TermUtil
     # the hyperlink id in its `LinkSet`.
     struct Packed
       private RUNE    = 0x1f_ffff_u64
-      private WIDTH   = 21
+      private WIDTH   =            21
       private PROTECT = 1_u64 << 23
       private CLUSTER = 1_u64 << 24
       private MULTI   = 1_u64 << 25

@@ -100,11 +100,11 @@ class TermUtil::Terminal
       args = Array(Int32).new(n) { |k| p.raw(i + k + 1) || 0 }
       kind = p.raw(i) || 0
       color, spec = case kind
-                     when 2 then args.size >= 3 ? {TrueColor.pack(*{args[0], args[1], args[2]}.map(&.clamp(0, 255))), "2:#{args[0, 3].join(':')}"} : next
-                     when 5 then args.size >= 1 && args[0] < 256 ? {args[0].to_u32, "5:#{args[0]}"} : next
-                     when 0, 1 then {nil, kind.to_s}
-                     else           next
-                     end
+                    when 2    then args.size >= 3 ? {TrueColor.pack(*{args[0], args[1], args[2]}.map(&.clamp(0, 255))), "2:#{args[0, 3].join(':')}"} : next
+                    when 5    then args.size >= 1 && args[0] < 256 ? {args[0].to_u32, "5:#{args[0]}"} : next
+                    when 0, 1 then {nil, kind.to_s}
+                    else           next
+                    end
       if which == 30
         @extra_cursor_text_color, @extra_text_spec = color, spec
       else

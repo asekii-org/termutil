@@ -50,7 +50,7 @@ class TermUtil::Terminal
     # The xterm color of *index*.
     protected def self.xterm(index : UInt32) : Palette::RGB
       case index
-      when 0...16  then Palette.parse(Palette::COLORS[index]) || {0_u8, 0_u8, 0_u8}
+      when 0...16   then Palette.parse(Palette::COLORS[index]) || {0_u8, 0_u8, 0_u8}
       when 16...256 then Palette.cube(index.to_i)
       else
         spec = Palette::EXTRA_COLORS[index - 256]? || Palette::EXTRA_COLORS[2]

@@ -1,6 +1,16 @@
 class TermUtil::Terminal
-  # The shard's version, which XTVERSION reports.
+  # The shard's version, the default of `.program_version`.
   VERSION = {{ read_file("#{__DIR__}/../../../shard.yml").lines.select { |l| l.starts_with?("version:") }[0].split(":")[1].strip }}
+
+  # Returns the name of the program that embeds the terminal, "termutil"
+  # by default. XTVERSION replies `<name>-term(<version>)`, and
+  # `PTY#spawn` sets `TERM_PROGRAM` to it. Set it once at start-up: it
+  # holds for every terminal and PTY.
+  class_property program_name : String = "termutil"
+
+  # Returns the version of the program that embeds the terminal, which
+  # XTVERSION and `TERM_PROGRAM_VERSION` report; `VERSION` by default.
+  class_property program_version : String = VERSION
 
   # The terminfo capabilities XTGETTCAP answers: string values, `true` for
   # booleans. Keys follow the cursor key and keypad modes, so only their
@@ -33,10 +43,10 @@ class TermUtil::Terminal
     "kf9" => "\e[20~", "kf10" => "\e[21~", "kf11" => "\e[23~", "kf12" => "\e[24~",
   } of String => String | Bool
 
-  # XTVERSION (`CSI > q`): `DCS > | asekii-term(version) ST`.
+  # XTVERSION (`CSI > q`): `DCS > | name-term(version) ST`.
   private def xtversion(p : VT::Params) : Nil
     return unless p[0] == 0
-    dcs_reply { |io| io << ">|asekii-term(" << VERSION << ')' }
+    dcs_reply { |io| io << ">|" << Terminal.program_name << "-term(" << Terminal.program_version << ')' }
   end
 
   # XTGETTCAP (`DCS + q name;… ST`, names in hex): one reply per name,

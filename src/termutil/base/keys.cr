@@ -195,4 +195,3 @@ module TermUtil
     end
   end
 end
-

@@ -16,7 +16,16 @@ end
 describe TermUtil::Terminal do
   describe "reports" do
     it "reports the version (XTVERSION)" do
-      reply(term, "\e[>q").should match(/\A\eP>\|asekii-term\([\d.]+\)\e\\\z/)
+      reply(term, "\e[>q").should eq "\eP>|termutil-term(#{TermUtil::Terminal::VERSION})\e\\"
+    end
+
+    it "reports the embedding program's name and version (XTVERSION)" do
+      TermUtil::Terminal.program_name = "app"
+      TermUtil::Terminal.program_version = "2.1.0"
+      reply(term, "\e[>q").should eq "\eP>|app-term(2.1.0)\e\\"
+    ensure
+      TermUtil::Terminal.program_name = "termutil"
+      TermUtil::Terminal.program_version = TermUtil::Terminal::VERSION
     end
 
     it "answers capability queries (XTGETTCAP)" do

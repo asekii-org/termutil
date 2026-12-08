@@ -155,7 +155,7 @@ describe TermUtil::PTY do
       pty.wait
       pty.close
       vars = out.to_s.split(/\r?\n/)
-      vars.should contain "TERM_PROGRAM=asekii"
+      vars.should contain "TERM_PROGRAM=termutil"
       vars.should contain "TERM_PROGRAM_VERSION=#{TermUtil::Terminal::VERSION}"
       vars.should contain "TERM_FEATURES=T3"
       vars.any?(&.starts_with?(/KITTY_|WEZTERM_|LC_TERMINAL/)).should be_false
