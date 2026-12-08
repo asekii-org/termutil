@@ -1,4 +1,4 @@
-require "lz4.cr/lz4"
+require "./lz4"
 require "./cell"
 require "./style"
 

@@ -1,5 +1,5 @@
 name: termutil
-version: 0.1.0
+version: 0.1.1
 
 authors:
   - shpeckman
@@ -17,6 +17,3 @@ dependencies:
   unicode_width:
     github: asekii-org/unicode_width
     version: "~> 1.0"
-  lz4.cr:
-    github: shpeckman/lz4.cr
-    version: "~> 0.1"
