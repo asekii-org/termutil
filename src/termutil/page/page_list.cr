@@ -56,9 +56,10 @@ module TermUtil
       @pins = [] of Pin
       # The rows of the active area, top first.
       @active = [] of Ref
+      @pool = CellPool.new
 
       def initialize(@cols : Int32, @rows : Int32, @history_limit : Int32 = 0)
-        @head = @tail = Page.new(@cols)
+        @head = @tail = Page.new(@cols, pool: @pool)
         @rows.times { append }
         refresh
       end
@@ -176,13 +177,13 @@ module TermUtil
 
       # Drops the history.
       def clear_history : Nil
-        fresh = Page.new(@cols)
+        fresh = Page.new(@cols, pool: @pool)
         pages = [fresh]
         moved = {} of {Page, Int32} => Ref
         @active.each do |src|
           page = pages.last
           if page.full?
-            page = Page.new(@cols)
+            page = Page.new(@cols, pool: @pool)
             pages.last.next = page
             page.prev = pages.last
             pages << page
@@ -270,7 +271,7 @@ module TermUtil
 
       # Builds the pages anew at *cols* columns.
       private def rewrite(cols : Int32, reflow : Bool, cursor : Pin) : Nil
-        writer = Writer.new(cols)
+        writer = Writer.new(cols, @pool)
         moves = {} of Pin => {Page, Int32, Int32}
         line = [] of {Ref, Int32}
         ref = Ref.new(@head, 0)
@@ -344,7 +345,7 @@ module TermUtil
       # Adds a blank row at the end and returns it.
       private def append : Ref
         if @tail.full?
-          page = Page.new(@cols)
+          page = Page.new(@cols, pool: @pool)
           page.prev = @tail
           @tail.next = page
           @tail = page
@@ -379,6 +380,7 @@ module TermUtil
             pin.row = 0
             pin.col = 0
           end
+          old.release
         end
       end
 
@@ -400,8 +402,8 @@ module TermUtil
         @col = 0
         @flags = RowFlags::None
 
-        def initialize(@cols : Int32)
-          @head = @tail = Page.new(@cols)
+        def initialize(@cols : Int32, @pool : CellPool)
+          @head = @tail = Page.new(@cols, pool: @pool)
         end
 
         # Starts a logical line with the size flags of *flags*, yields to
@@ -414,7 +416,7 @@ module TermUtil
 
         private def new_row(continued : Bool) : Nil
           if @tail.full?
-            page = Page.new(@cols)
+            page = Page.new(@cols, pool: @pool)
             page.prev = @tail
             @tail.next = page
             @tail = page

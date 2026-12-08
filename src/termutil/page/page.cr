@@ -33,6 +33,42 @@ module TermUtil
     end
 
     # :nodoc:
+    # The cell blocks of compressed pages, kept for new pages, and the
+    # scratch space to compress pages in. Each `PageList` has its own, so
+    # terminals on different threads share nothing.
+    class CellPool
+      # Blocks kept for reuse.
+      private KEEP = 2
+
+      @spare = [] of Slice(Packed)
+      @scratch = Bytes.empty
+      @lz4 = LZ4::HashTable.new
+
+      # Returns a block of *size* blank cells.
+      def take(size : Int32) : Slice(Packed)
+        if cells = @spare.pop?
+          return cells.fill(Packed::EMPTY) if cells.size == size
+          # The width changed: blocks of the old size fit no page now.
+          @spare.clear
+        end
+        Slice(Packed).new(size, Packed::EMPTY)
+      end
+
+      # Keeps *cells*, which nothing else may use any more, for `#take`.
+      def give(cells : Slice(Packed)) : Nil
+        @spare << cells if @spare.size < KEEP
+      end
+
+      # Returns *raw* compressed.
+      def compress(raw : Bytes) : Bytes
+        bound = LZ4.compress_bound(raw.size)
+        @scratch = Bytes.new(bound) if @scratch.size < bound
+        n = LZ4.compress(raw, @scratch, @lz4)
+        @scratch[0, n].dup
+      end
+    end
+
+    # :nodoc:
     # A block of rows of one width with their own styles and clusters. Rows
     # point at blocks of cells, so rows of a page swap without copying
     # cells. Pages away from the screen are compressed (`#freeze`) and
@@ -56,16 +92,21 @@ module TermUtil
       @rows : Slice(UInt64)
       @cells : Slice(Packed)
       @frozen : Bytes? = nil
-
-      @@lz4 = LZ4::HashTable.new
+      @pool : CellPool?
 
       def self.capacity_for(cols : Int32) : Int32
         Math.max(CELLS // Math.max(cols, 1), 1)
       end
 
-      def initialize(@cols : Int32, @capacity : Int32 = Page.capacity_for(cols))
+      # Pages with a *pool* take their cells from it and can be frozen.
+      def initialize(@cols : Int32, @capacity : Int32 = Page.capacity_for(cols), @pool : CellPool? = nil)
         @rows = Slice(UInt64).new(@capacity) { |i| i.to_u64 << 32 }
-        @cells = Slice(Packed).new(@capacity * @cols, Packed::EMPTY)
+        @cells = new_cells
+      end
+
+      private def new_cells : Slice(Packed)
+        size = @capacity * @cols
+        @pool.try(&.take(size)) || Slice(Packed).new(size, Packed::EMPTY)
       end
 
       def full? : Bool
@@ -250,14 +291,25 @@ module TermUtil
         !@frozen.nil?
       end
 
-      # Compresses the cells; the next access decompresses them.
+      # Compresses the cells, giving their block back to the pool; the next
+      # access decompresses them. Does nothing without a pool.
       def freeze : Nil
         return if @frozen
+        return unless pool = @pool
         raw = @cells.to_unsafe.as(UInt8*).to_slice(@cells.size * sizeof(Packed))
-        buf = Bytes.new(LZ4.compress_bound(raw.size))
-        n = LZ4.compress(raw, buf, @@lz4)
-        @frozen = buf[0, n].dup
+        @frozen = pool.compress(raw)
+        pool.give(@cells)
         @cells = Slice(Packed).empty
+      end
+
+      # Gives the cells back to the pool once the page left its list. Any
+      # later access finds the page blank.
+      def release : Nil
+        return if @frozen
+        return unless pool = @pool
+        pool.give(@cells)
+        @cells = Slice(Packed).empty
+        @frozen = Bytes.empty
       end
 
       @[AlwaysInline]
@@ -267,8 +319,8 @@ module TermUtil
 
       private def unfreeze : Nil
         return unless data = @frozen
-        @cells = Slice(Packed).new(@capacity * @cols, Packed::EMPTY)
-        LZ4.decompress(data, @cells.to_unsafe.as(UInt8*).to_slice(@cells.size * sizeof(Packed)))
+        @cells = new_cells
+        LZ4.decompress(data, @cells.to_unsafe.as(UInt8*).to_slice(@cells.size * sizeof(Packed))) unless data.empty?
         @frozen = nil
       end
     end
