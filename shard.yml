@@ -1,0 +1,22 @@
+name: termutil
+version: 0.1.0
+
+authors:
+  - shpeckman
+
+description: |
+  A headless VT510-class terminal emulator for Crystal: screen, history,
+  shell integration, kitty/sixel/iTerm2 images, tmux control mode, program
+  resume rules, and pseudo-terminals to run programs in.
+
+crystal: ">= 1.22.0"
+
+license: MIT
+
+dependencies:
+  unicode_width:
+    github: asekii-org/unicode_width
+    version: "~> 1.0"
+  lz4.cr:
+    github: shpeckman/lz4.cr
+    version: "~> 0.1"

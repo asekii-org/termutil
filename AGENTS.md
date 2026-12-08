@@ -1,0 +1,75 @@
+# termutil for agents
+
+## Install and require
+
+```yaml
+dependencies:
+  termutil:
+    github: asekii-org/termutil
+```
+
+- `require "termutil"`: `TermUtil::Terminal` (the emulator) and
+  `TermUtil::PTY` (programs on a pseudo-terminal), plus the value types.
+- `require "termutil/base"`: only the value types (`Cell`, `Attr`,
+  `Palette`, `Color`, `Key`, `Mods`, `KeyEvent`, `PointerShape`,
+  `Glyphs`, `PNG`), for drawing code.
+- Links `libutil` (glibc). Linux only.
+
+The full API is in `README.md` ("API reference").
+
+## Terminal
+
+- `Terminal.new(cols, rows, options = Options.new)`; `#feed(data)` parses
+  program output; `#take_output` returns the bytes the program must get
+  (replies, keys, mouse reports); `#each_event { |ev| }` drains
+  `Terminal::Event`s.
+- `#row_text(y)`, `#cell(x, y)`, `#text_range({x0, y0}, {x1, y1})`: rows
+  count from the screen's top, negative rows are history.
+- `#capture(format = :text, history = true)` returns `:text`, `:html` or
+  `:vt`; feeding a `:vt` capture to a fresh terminal of the same size
+  recreates screen, history and cursor (`state: true`, `images: true` add
+  modes and images).
+- `#reset` is RIS, `#reset(hard: false)` DECSTR.
+
+## PTY
+
+- `PTY.new.spawn(argv = nil, cols:, rows:, dir:, env:, term:)` starts
+  *argv* (nil: the user's shell); `#read(buf)` blocks and returns 0 once
+  the line closed; `#write(data)` never blocks (rest waits for `#flush`);
+  `#resize`, `#wait`, `#close`.
+- Programs get `TERM=xterm-256color`, `COLORTERM=truecolor`,
+  `TERM_PROGRAM=asekii` and `TERM_PROGRAM_VERSION`; variables of other
+  terminals (`KITTY_*`, `WEZTERM_*`, `WT_SESSION`, …) are dropped unless
+  *env* sets them.
+- `#foreground_pid`, `#foreground_argv`, `#foreground_cwd`,
+  `PTY.process_argv(pid)`, `PTY.process_cwd(pid)` read `/proc`; nil when
+  unknown.
+
+## Resume rules
+
+- `Terminal#resume_verdict(record)` returns a `ResumeVerdict`
+  (`trusted?`, rebuilt `argv`, `rule`, `reason`). Until
+  `Terminal#resume_rules=` is set every record is `ConfigIncomplete`; as
+  root every record is `Root`; a record with `tried` is `AlreadyTried`.
+- `ResumeRules.builtin` covers claude, codex, copilot, crush, gemini,
+  opencode and pi. Run `verdict.argv`, never the reported argv.
+
+## Extension points
+
+- `Terminal.image_decoder = ->(data : Bytes) { … }` decodes inline
+  images that are not PNG (iTerm2 OSC 1337 files: JPEG, GIF, WebP, …);
+  return a `Terminal::DecodedImage.new(width, height, frames, delays_ms)`
+  or nil. Without it such images are dropped. mediautil's `Image.read`
+  gives frames and delays to fill it.
+- `Terminal#graphics.animate(now = TermUtil.now_ms) : Float64?`
+  (`:nodoc:`) moves playing animations on to *now* and returns when the
+  next frame is due (nil: none plays). Call it from your frame timer; a
+  terminal never animates by itself.
+
+## Gotchas
+
+- `XTVERSION` replies `asekii-term(<termutil version>)`.
+- `ForegroundChanged` events come only after the program writes and at
+  most every 100 ms.
+- `CommandFinished#exit_code` is nil when the shell sent none;
+  `WorkingDirectory#path` is nil unless the URI is `file://`.
