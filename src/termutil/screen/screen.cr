@@ -269,14 +269,7 @@ module TermUtil
         page = r.page
         x = @last_x
         cell = r[x]
-        text = String.build do |io|
-          if t = page.cluster(r.row, x)
-            io << t
-          else
-            io << cell.rune.unsafe_chr
-          end
-          io << rune.unsafe_chr
-        end
+        text = joined(page.cluster(r.row, x), cell.rune.unsafe_chr, rune.unsafe_chr)
         if w == 2 && cell.width.narrow? && x + 1 < row_cols(@last_y) && !(@cursor.pending? && @cursor.x == x)
           split_wide(r, x + 1)
           page.write(r.row, x, cell.with_width(Width::Wide))
@@ -296,6 +289,23 @@ module TermUtil
           page.dirty(r.row)
         end
         page.set_cluster(r.row, x, text)
+      end
+
+      # Returns *cluster*, or *head* without one, followed by *mark*, in one
+      # allocation.
+      private def joined(cluster : String?, head : Char, mark : Char) : String
+        n = cluster ? cluster.bytesize : head.bytesize
+        String.new(n + mark.bytesize) do |buf|
+          i = 0
+          if cluster
+            buf.copy_from(cluster.to_unsafe, n)
+            i = n
+          else
+            head.each_byte { |b| buf[i] = b; i += 1 }
+          end
+          mark.each_byte { |b| buf[i] = b; i += 1 }
+          {i, 0}
+        end
       end
 
       # Blanks the other half of a wide cell at *x* about to be overwritten.
