@@ -2,14 +2,14 @@ require "./palette"
 
 # A cell color: a true color, an index into the terminal's palette or
 # the terminal's default foreground or background. Wraps the `UInt32` a
-# `Style` holds, so it converts with `#value` for free.
+# `Cell` holds in `fg` and `bg`, so it converts with `#value` for free.
 #
 # ```
 # TermUtil::Color.hex("#f25d94")
 # TermUtil::Color.parse("orange")
 # TermUtil::Color.rgb(255, 128, 0)
 # TermUtil::Color.index(5)
-# TermUtil::Style.new(fg: TermUtil::Color.hex("#ff8000").value)
+# TermUtil::Cell.new('a'.ord.to_u32, fg: TermUtil::Color.hex("#ff8000").value)
 # ```
 struct TermUtil::Color
   # The terminal's default foreground.

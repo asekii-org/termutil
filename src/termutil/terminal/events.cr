@@ -74,8 +74,8 @@ module TermUtil
 
       # Another process group took the foreground of the terminal's line:
       # *pid* is its id, *argv* its command line and *cwd* its working
-      # directory, each nil when unknown. A `View` sends it, polling the
-      # line while the program writes.
+      # directory, each nil when unknown. `Terminal` never sends it: a
+      # host that polls `PTY#foreground_pid` sends it to its own listeners.
       record ForegroundChanged, pid : Int32?, argv : Array(String)?, cwd : String?
 
       # The program sent a desktop notification (OSC 9, 99, 777); *title*

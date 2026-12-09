@@ -101,10 +101,10 @@ Cells (cell.cr)
 
 Colors (color/color.cr, color/palette.cr)
   struct Color: a cell color (true color, palette index or terminal
-    default) wrapping the UInt32 a `Style` holds
+    default) wrapping the UInt32 a `Cell` holds in `fg` and `bg`
       TermUtil::Color.hex("#f25d94")
       TermUtil::Color.parse("orange")
-      TermUtil::Style.new(fg: TermUtil::Color.rgb(255, 128, 0).value)
+      TermUtil::Cell.new('a'.ord.to_u32, fg: TermUtil::Color.rgb(255, 128, 0).value)
     FOREGROUND, BACKGROUND   the terminal's default colors
     .new(value : UInt32), #value : UInt32
     .rgb(r, g, b), .rgb(rgb : Palette::RGB)
@@ -405,8 +405,9 @@ Events (terminal/events.cr)
                              `Terminal#program_exited`; nil when unreadable
     ForegroundChanged(pid : Int32?, argv : Array(String)?, cwd : String?)
                              another process group took the foreground; each
-                             nil when unknown. A `View` sends it, polling
-                             while the program writes
+                             nil when unknown. `Terminal` never sends it:
+                             a host that polls `PTY#foreground_pid` sends
+                             it through its own listeners
     Notification(title : String, body : String)
                              OSC 9, 99, 777; *title* may be empty
     ActivationRequest(id : String)
@@ -993,6 +994,15 @@ smooth-scroll line helpers, `Cursor`, `Charset`, `Charsets`, `CharsetState`,
 control-mode lines into notifications); `LibPTY`. Private and protected
 constants, types and methods are not listed.
 ```
+
+## Guides
+
+- [The terminal](guides/terminal.rst): feeding output, the screen, history, scrolling, modes, selection, search and capture
+- [Keys, text, paste and the mouse](guides/input.rst): keys, text, paste, focus and mouse sent to the program, keyboard protocols and signal keys
+- [Events, shell integration and status](guides/events.rst): events, working directory, clipboard, shell integration, program status, colors, activation, drag and drop, tmux control mode
+- [Running programs on a PTY](guides/pty.rst): spawning, reading and writing, resizing, the foreground program, waiting and closing
+- [Resuming programs](guides/resume.rst): OSC 7577 records, verdicts, built-in and custom resume rules, detected programs
+- [Cells, colors, keys and images](guides/base.rst): cells, colors and palettes, key events, pointer shapes, PNG and glyphs
 
 ## License
 

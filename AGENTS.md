@@ -74,7 +74,9 @@ The full API is in `README.md` ("API reference").
   once at start-up: XTVERSION replies `myapp-term(<version>)` and spawned
   programs see `TERM_PROGRAM=myapp`. They default to `termutil` and the
   shard's version, and hold for every terminal and PTY.
-- `ForegroundChanged` events come only after the program writes and at
-  most every 100 ms.
+- `Terminal` never sends `ForegroundChanged`; a host polling
+  `PTY#foreground_pid` builds it for its own listeners.
 - `CommandFinished#exit_code` is nil when the shell sent none;
   `WorkingDirectory#path` is nil unless the URI is `file://`.
+- Guides in `guides/` (reStructuredText): `terminal.rst`, `input.rst`,
+  `events.rst`, `pty.rst`, `resume.rst`, `base.rst`; their examples run.
