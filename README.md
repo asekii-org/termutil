@@ -301,9 +301,11 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
     #each_event(& : AnyEvent ->) : Nil
                              yields and clears the events
     #row_text(y : Int32) : String
-                             a row of the main area, trailing blanks dropped
-    #status_text : String, #cell(x : Int32, y : Int32) : Cell, #history_size :
-        Int32
+                             a row of the main area, trailing blanks dropped;
+                             negative rows are history, IndexError outside
+    #cell(x : Int32, y : Int32) : Cell
+                             a cell, rows as for #row_text
+    #status_text : String, #history_size : Int32
     #resize(cols : Int32, rows : Int32) : Nil
                              sends `Event::SizeChanged`; a status line takes
                              the last row

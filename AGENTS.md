@@ -25,6 +25,8 @@ The full API is in `README.md` ("API reference").
   `Terminal::Event`s.
 - `#row_text(y)`, `#cell(x, y)`, `#text_range({x0, y0}, {x1, y1})`: rows
   count from the screen's top, negative rows are history.
+  `row_text` and `cell` raise `IndexError` outside history and screen;
+  `text_range` clamps.
 - `#capture(format = :text, history = true)` returns `:text`, `:html` or
   `:vt`; feeding a `:vt` capture to a fresh terminal of the same size
   recreates screen, history and cursor (`state: true`, `images: true` add

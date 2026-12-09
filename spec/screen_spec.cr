@@ -444,4 +444,27 @@ describe TermUtil::Terminal do
       t.view_offset.should eq 0
     end
   end
+
+  describe "reading rows" do
+    it "reads history rows at negative y" do
+      t = term(5, 2)
+      t.feed("\e[1ma\e[m\r\nb\r\nc\r\nd")
+      t.history_size.should eq 2
+      t.row_text(-2).should eq "a"
+      t.row_text(-1).should eq "b"
+      t.row_text(0).should eq "c"
+      t.cell(0, -2).attr.bold?.should be_true
+      t.cell(0, -1).rune.should eq 'b'.ord
+    end
+
+    it "raises IndexError outside history and screen" do
+      t = term(5, 2)
+      t.feed("a\r\nb\r\nc")
+      expect_raises(IndexError) { t.row_text(-2) }
+      expect_raises(IndexError) { t.row_text(2) }
+      expect_raises(IndexError) { t.cell(0, -2) }
+      expect_raises(IndexError) { t.cell(5, 0) }
+      expect_raises(IndexError) { t.cell(-1, 0) }
+    end
+  end
 end

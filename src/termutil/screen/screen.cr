@@ -1062,9 +1062,10 @@ module TermUtil
 
       # ---- reading
 
-      # Returns the text of row *y*, trailing blanks dropped.
+      # Returns the text of row *y*, trailing blanks dropped. Rows count
+      # from the top of the active area; negative rows are history.
       def row_text(y : Int32) : String
-        r = ref(y)
+        r = read_ref(y)
         String.build do |io|
           cols.times do |x|
             cell = r[x]
@@ -1078,9 +1079,18 @@ module TermUtil
         end.rstrip
       end
 
-      # Returns the cell at *x*, *y* of the active area.
+      # Returns the cell at *x*, *y*; rows count as in `#row_text`.
       def cell(x : Int32, y : Int32) : TermUtil::Cell
-        Screen.cell(ref(y), x)
+        raise IndexError.new unless 0 <= x < cols
+        Screen.cell(read_ref(y), x)
+      end
+
+      # Returns row *y* of the active area, or of the history when negative.
+      private def read_ref(y : Int32) : Ref
+        return @list[y] if 0 <= y < rows
+        i = @list.active_top + y
+        raise IndexError.new unless y < 0 && i >= @list.first_shown
+        @list.at(i)
       end
 
       # Returns the cell at column *x* of *r* in the shared cell form.

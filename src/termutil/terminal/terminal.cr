@@ -178,6 +178,10 @@ module TermUtil
     end
 
     # Returns the text of row *y* of the main area, trailing blanks dropped.
+    # Rows count from the screen's top; negative rows are history, down to
+    # `-history_size`.
+    #
+    # Raises `IndexError` when *y* is outside history and screen.
     def row_text(y : Int32) : String
       main.row_text(y)
     end
@@ -187,7 +191,11 @@ module TermUtil
       @status.row_text(0)
     end
 
-    # Returns the cell at column *x*, row *y* of the main area.
+    # Returns the cell at column *x*, row *y* of the main area; rows count
+    # as in `#row_text`.
+    #
+    # Raises `IndexError` when *x* or *y* is outside the main area and its
+    # history.
     def cell(x : Int32, y : Int32) : Cell
       main.cell(x, y)
     end
