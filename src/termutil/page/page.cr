@@ -33,14 +33,19 @@ module TermUtil
     end
 
     # :nodoc:
-    # The cell blocks of compressed pages, kept for new pages, and the
-    # scratch space to compress pages in. Each `PageList` has its own, so
-    # terminals on different threads share nothing.
+    # The cell blocks of compressed pages, kept for new pages, the scratch
+    # space to compress pages in and the pages decompressed again. Each
+    # `PageList` has its own, so terminals on different threads share
+    # nothing.
     class CellPool
       # Blocks kept for reuse.
       private KEEP = 2
+      # Pages decompressed again that stay so; reading further compresses
+      # the one decompressed longest ago.
+      private THAWED = 4
 
       @spare = [] of Slice(Packed)
+      @thawed = Deque(Page).new
       @scratch = Bytes.empty
       @lz4 = LZ4::HashTable.new
 
@@ -65,6 +70,14 @@ module TermUtil
         @scratch = Bytes.new(bound) if @scratch.size < bound
         n = LZ4.compress(raw, @scratch, @lz4)
         @scratch[0, n].dup
+      end
+
+      # Notes that *page* was decompressed, compressing the page
+      # decompressed longest ago once more than `THAWED` are.
+      def thawed(page : Page) : Nil
+        @thawed.delete(page)
+        @thawed << page
+        @thawed.shift.freeze if @thawed.size > THAWED
       end
     end
 
@@ -292,7 +305,8 @@ module TermUtil
       end
 
       # Compresses the cells, giving their block back to the pool; the next
-      # access decompresses them. Does nothing without a pool.
+      # access decompresses them, and the pool compresses them again once
+      # other pages were decompressed. Does nothing without a pool.
       def freeze : Nil
         return if @frozen
         return unless pool = @pool
@@ -322,6 +336,7 @@ module TermUtil
         @cells = new_cells
         LZ4.decompress(data, @cells.to_unsafe.as(UInt8*).to_slice(@cells.size * sizeof(Packed))) unless data.empty?
         @frozen = nil
+        @pool.try &.thawed(self)
       end
     end
   end

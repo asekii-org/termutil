@@ -356,10 +356,18 @@ module TermUtil
         Ref.new(@tail, r)
       end
 
-      # Compresses the pages before the last `WARM`.
+      # Compresses the pages older than both the last `WARM` and the
+      # screen's.
       private def cool : Nil
+        top = @active.first?.try(&.page)
         page = @tail
-        WARM.times { page = page.try(&.prev) }
+        n = 0
+        on_screen = !top.nil?
+        while page && (n < WARM || on_screen)
+          on_screen = false if page.same?(top)
+          page = page.prev
+          n += 1
+        end
         while page && !page.frozen?
           page.freeze
           page = page.prev

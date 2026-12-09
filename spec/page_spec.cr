@@ -27,6 +27,26 @@ describe T::PageList do
     first.page.frozen?.should be_true
     first[3].rune.should eq 'q'.ord
   end
+
+  it "compresses pages read from the history again" do
+    list = T::PageList.new(10, 2, 10_000)
+    (T::Page.capacity_for(10) * 12).times { list.scroll_up(T::Packed::EMPTY) }
+    pages = [] of T::Page
+    page = list.head
+    while page
+      pages << page
+      page = page.next
+    end
+    pages.each { |p| p[0, 0] }
+    pages.count { |p| !p.frozen? }.should be <= 4 + 3
+    pages.first.frozen?.should be_true
+  end
+
+  it "keeps the pages of a tall screen decompressed" do
+    list = T::PageList.new(10, T::Page.capacity_for(10) * 5, 10_000)
+    (T::Page.capacity_for(10) * 3).times { list.scroll_up(T::Packed::EMPTY) }
+    (0...list.rows).each { |y| list[y].page.frozen?.should be_false }
+  end
 end
 
 describe T::StyleSet do
