@@ -226,10 +226,12 @@ class TermUtil::Terminal
     end
 
     # Checks the program of *record*: its report must match a rule, it must
-    # have been started from the shell, in an allowed directory, with flags
+    # have been started from the shell (or be the terminal's first
+    # process, `ProgramResume#first`), in an allowed directory, with flags
     # the rule lists.
     def check(record : ProgramResume) : ResumeVerdict
-      check(record.argv, record.launch, record.directory, record.parent)
+      # The first process's parent is the terminal itself, never a wrapper.
+      check(record.argv, record.launch, record.directory, record.first ? nil : record.parent)
     end
 
     # Checks a program that reported *argv*, was launched as *launch* (its

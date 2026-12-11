@@ -103,4 +103,15 @@ describe TermUtil::Terminal do
     t.resume_verdict(rec).reason.should eq expected
     t.resume_verdict(rec.copy_with(tried: true)).reason.should eq T::UntrustedReason::AlreadyTried
   end
+
+  it "takes the terminal as the parent of its first process" do
+    t = term(resume: true)
+    t.resume_rules = R.builtin
+    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", launch: ["codex"], parent: "asekii")
+    t.resume_verdict(rec).reason.should eq T::UntrustedReason::Wrapped
+    first = rec.copy_with(first: true)
+    expected = LibC.getuid == 0 ? T::UntrustedReason::Root : nil
+    t.resume_verdict(first).reason.should eq expected
+    t.resume_verdict(first).argv.should eq(expected ? nil : ["codex", "resume", UUID])
+  end
 end

@@ -575,7 +575,9 @@ Drag and drop, file transfer, tmux
 - ``OSC 5113`` is kitty's file transfer; with ``Options#file_transfer``
   each command goes to the host as ``Event::FileTransfer``, which
   answers with ``Terminal#file_transfer_reply``. Otherwise it is
-  ignored.
+  ignored. ``Terminal::FileTransfer`` carries the commands out (both
+  directions, zlib, directories, symlinks and hard links; no rsync
+  deltas) and asks the host to allow each transfer.
 - ``DCS 1000 p`` starts tmux control mode (``tmux -CC``); see the events
   guide.
 

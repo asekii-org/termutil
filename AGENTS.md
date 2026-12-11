@@ -56,6 +56,17 @@ The full API is in `README.md` ("API reference").
 - `ResumeRules.builtin` covers claude, codex, copilot, crush, gemini,
   opencode and pi. Run `verdict.argv`, never the reported argv.
 
+## File transfer
+
+- With `Options.new(file_transfer: true)` OSC 5113 arrives as
+  `Event::FileTransfer`; `Terminal::FileTransfer.new { |r|
+  term.file_transfer_reply(r) }` carries it out: `#handle(ev.command)`,
+  `#on_request { |req| }` + `#answer(req.id, allowed)` (no block: every
+  transfer refused), then `#pump` while `#pending?` to send file data.
+- Gotchas: no rsync deltas; a program reads only the files listed for
+  it; relative and `~` paths start in `$HOME`; `#password` nil refuses
+  transfers that offer a bypass.
+
 ## Extension points
 
 - `Terminal.image_decoder = ->(data : Bytes) { … }` decodes inline

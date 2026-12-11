@@ -654,6 +654,42 @@ Clipboard (terminal/clipboard.cr, terminal/osc.cr)
                              a kitty file transfer response (OSC 5113);
                              *command* is what follows `5113;`
 
+File transfer (terminal/file_transfer.cr)
+  class FileTransfer: carries out kitty file transfers (OSC 5113): programs
+    write files here and read files from here once the user allowed each
+    transfer. Paths are absolute or taken from the home directory (`~`
+    too). No delta (rsync) transfers: files arrive whole, and a delta
+    request for a file read from here gets `EINVAL`. A program may read
+    only the files listed for it; writes never go through a symlink the
+    same transfer made.
+      transfer = TermUtil::Terminal::FileTransfer.new { |r| term.file_transfer_reply(r) }
+      transfer.on_request { |req| transfer.answer(req.id, ask(req.access)) }
+      term.each_event do |ev|
+        transfer.handle(ev.command) if ev.is_a?(TermUtil::Terminal::Event::FileTransfer)
+      end
+      transfer.pump while transfer.pending?
+    .new(&reply : String -> Nil)
+                             *reply* gets the text after `5113;`
+    CHUNK = 4096             bytes of file data per command
+    EXPIRY = 10.minutes      idle transfers are dropped
+    MAX_SESSIONS = 10        transfers each way; more are ignored
+    enum Access: Write (the program sends files, kitty's `send`), Read (it
+      receives them, kitty's `receive`)
+    record Request(id : String, access : Access)
+    #on_request(&block : Request -> Nil) : Nil
+                             each new transfer; none set: all refused
+    #answer(id : String, allowed : Bool) : Nil
+                             refused: `EPERM` to the program
+    #handle(command : String) : Nil
+                             the text after `5113;`; bad commands ignored
+    #pump(limit : Int32 = 1 << 20) : Bool
+                             sends about *limit* bytes of file data to
+                             programs reading files; returns `#pending?`
+    #pending? : Bool         file data waits for `#pump`
+    #password : String?      lets a program skip the question (the
+                             protocol's `pw`); nil (default) refuses those
+    #close : Nil             drops every transfer
+
 Activation tokens (terminal/activation.cr)
   enum ActivationError: why there is no XDG activation token (OSC 5524):
     Unsupported (the host cannot give tokens), NotFocused, NoInput (no key or
@@ -785,7 +821,8 @@ Resume rules (terminal/resume_rules.cr)
     #size : Int32, #[]?(name : String) : Rule?
     #check(record : ProgramResume) : ResumeVerdict
                              the report matches a rule, started from the
-                             shell, in an allowed directory, with listed flags
+                             shell (or the terminal's first process), in an
+                             allowed directory, with listed flags
     #check(argv : Array(String), launch : Array(String)?, dir : String?,
         parent : String? = nil) : ResumeVerdict
     #detect(argv : Array(String), dir : String?) : ResumeVerdict
@@ -1050,6 +1087,8 @@ smooth-scroll line helpers, `Cursor`, `Charset`, `Charsets`, `CharsetState`,
 `SmoothEdits`, `SmoothRegion`); the images' store and decoders (`Graphics`,
 #graphics, `GraphicsCommand`, `GraphicsError`, `SixelDecoder`, `LibShm`,
 #placement_cell, #each_placeholder); `SHA256` (the OSC 7577 mac);
+`FileTransfer` internals (`Command`, `Status`, `Action`, `Kind`, the
+session and file classes, `.home`, `.resolve`, `.lstat`);
 `Terminal#extra_cursors` (takes a `Ref`); `Tmux::Control` (turns
 control-mode lines into notifications); `LibPTY`. Private and protected
 constants, types and methods are not listed.
