@@ -57,7 +57,7 @@ class TermUtil::Terminal
     when 15     then csi_reply { |io| io << "?13n" }
     when 25     then csi_reply { |io| io << "?20n" }
     when 26     then csi_reply { |io| io << "?27;1;0;0n" }
-    when 53, 55 then csi_reply { |io| io << "?53n" }
+    when 53, 55 then csi_reply { |io| io << "?50n" } # no locator
     when 56     then csi_reply { |io| io << "?57;0n" }
     when 62     then csi_reply { |io| io << "0*{" }
     when 63     then dcs_reply { |io| io << p[1] << "!~0000" }

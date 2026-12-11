@@ -1063,6 +1063,7 @@ constants, types and methods are not listed.
 - [Running programs on a PTY](guides/pty.rst): spawning, reading and writing, resizing, the foreground program, waiting and closing
 - [Resuming programs](guides/resume.rst): OSC 7577 records, verdicts, built-in and custom resume rules, detected programs
 - [Cells, colors, keys and images](guides/base.rst): cells, colors and palettes, key events, pointer shapes, PNG and glyphs
+- [Protocols](guides/protocols.rst): every control sequence and protocol the terminal understands, and what it ignores
 
 ## License
 

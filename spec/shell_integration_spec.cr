@@ -123,6 +123,12 @@ describe TermUtil::Terminal do
       reply(t, "\eP+Q#{hex("color1")}\e\\").should eq "\eP1+R#{hex("color1")}=#{hex("#cd0000")}\e\\"
     end
 
+    it "allows window ops in XTGETXRES only when titles are reported" do
+      q = "\eP+Q#{hex("allowWindowOps")}\e\\"
+      reply(term, q).should eq "\eP1+R#{hex("allowWindowOps")}=#{hex("false")}\e\\"
+      reply(term(report_titles: true), q).should eq "\eP1+R#{hex("allowWindowOps")}=#{hex("true")}\e\\"
+    end
+
     it "reports its features (OSC 1337 Capabilities)" do
       t = term
       reply(t, "\e]1337;Capabilities\a").should eq "\e]1337;Capabilities=#{t.features}\a"

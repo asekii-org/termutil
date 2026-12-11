@@ -85,4 +85,5 @@ The full API is in `README.md` ("API reference").
 - `CommandFinished#exit_code` is nil when the shell sent none;
   `WorkingDirectory#path` is nil unless the URI is `file://`.
 - Guides in `guides/` (reStructuredText): `terminal.rst`, `input.rst`,
-  `events.rst`, `pty.rst`, `resume.rst`, `base.rst`; their examples run.
+  `events.rst`, `pty.rst`, `resume.rst`, `base.rst`, `protocols.rst` (every
+  supported sequence); their examples run.

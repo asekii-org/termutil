@@ -100,13 +100,16 @@ class TermUtil::Terminal
   end
 
   # The value of xterm's VT100 resource *name*, nil for unknown ones.
+  # allowWindowOps follows `Options#report_titles`: xterm guards the title
+  # reports (XTWINOPS 20, 21) with it.
   private def resource(name : String) : String?
     case name
     when "termName"  then "xterm-256color"
     when "geometry"  then "#{cols}x#{rows}"
     when "saveLines" then @options.history.to_s
     when "utf8", "wideChars", "allowTitleOps", "allowColorOps", "allowMouseOps",
-         "allowPasteControls", "allowWindowOps", "allowTcapOps" then "true"
+         "allowPasteControls", "allowTcapOps" then "true"
+    when "allowWindowOps"                  then @options.report_titles.to_s
     when "allowFontOps", "allowScrollLock" then "false"
     when "cjkWidth"                        then (@options.ambiguous == 2).to_s
     when "reverseVideo"                    then @modes[Mode::ReverseVideo].to_s

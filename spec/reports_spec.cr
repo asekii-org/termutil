@@ -37,7 +37,7 @@ describe TermUtil::Terminal do
       reply(t, "\e[?15n").should eq "\e[?13n"
       reply(t, "\e[?25n").should eq "\e[?20n"
       reply(t, "\e[?26n").should eq "\e[?27;1;0;0n"
-      reply(t, "\e[?55n").should eq "\e[?53n"
+      reply(t, "\e[?55n").should eq "\e[?50n"
       reply(t, "\e[?62n").should eq "\e[0*{"
       reply(t, "\e[?63;7n").should eq "\eP7!~0000\e\\"
       reply(t, "\e[?75n").should eq "\e[?70n"
