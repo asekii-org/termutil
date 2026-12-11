@@ -120,9 +120,9 @@ class TermUtil::Terminal
       run : Array(String)? = nil
 
     # Programs that run a script named by their first argument.
-    private INTERPRETERS = %w(node nodejs bun deno python python3 ruby perl)
+    private INTERPRETERS = {"node", "nodejs", "bun", "deno", "python", "python3", "ruby", "perl"}
     # Programs that count as the shell a program was started from.
-    private SHELLS = %w(sh bash zsh dash ksh mksh fish nu elvish xonsh tcsh csh ion)
+    private SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "mksh", "fish", "nu", "elvish", "xonsh", "tcsh", "csh", "ion"}
 
     private UUID = /\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/
     private ID   = /\A[A-Za-z0-9_]{1,128}\z/

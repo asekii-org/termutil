@@ -261,7 +261,7 @@ module TermUtil::PNG
     when 16 then (row[2 * i].to_i32 << 8) | row[2 * i + 1]
     else
       bit = i * depth
-      (row[bit // 8].to_i32 >> (8 - depth - bit % 8)) & ((1 << depth) - 1)
+      (row[bit >> 3].to_i32 >> (8 - depth - (bit & 7))) & ((1 << depth) - 1)
     end
   end
 

@@ -153,7 +153,7 @@ module TermUtil
     # not take now waits for `#flush`.
     def write(data : Bytes) : Nil
       return if @fd < 0 || data.empty?
-      if @queue.size > 0
+      unless @queue.empty?
         @queue.write(data)
         return
       end
@@ -223,19 +223,19 @@ module TermUtil
 
     # Returns whether written data still waits for the line.
     def write_pending? : Bool
-      @queue.size > 0
+      !@queue.empty?
     end
 
     # Writes waiting data as far as the line takes it; returns whether all
     # of it went.
     def flush : Bool
-      return true if @queue.size == 0
+      return true if @queue.empty?
       data = @queue.to_slice
       n = write_some(data)
       rest = data[n..].dup
       @queue.clear
       @queue.write(rest)
-      @queue.size == 0
+      @queue.empty?
     end
 
     private def write_some(data : Bytes) : Int32

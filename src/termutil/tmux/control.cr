@@ -72,7 +72,7 @@ module TermUtil::Tmux
       while i = data.index(0x0a_u8)
         put(data[0, i])
         line = @line.to_slice
-        line = line[0, line.size - 1] if line.size > 0 && line[-1] == 0x0d
+        line = line[0, line.size - 1] if !line.empty? && line[-1] == 0x0d
         unless @overflow
           notification = parse(line)
           yield notification if notification

@@ -126,6 +126,10 @@ module TermUtil
         @size == @capacity
       end
 
+      def empty? : Bool
+        @size == 0
+      end
+
       # Takes the next free row, blank, and returns its index.
       def add_row : Int32
         raise IndexError.new("page full") if full?

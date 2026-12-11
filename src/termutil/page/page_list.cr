@@ -179,7 +179,7 @@ module TermUtil
       def clear_history : Nil
         fresh = Page.new(@cols, pool: @pool)
         pages = [fresh]
-        moved = {} of {Page, Int32} => Ref
+        moved = Hash({Page, Int32}, Ref).new(initial_capacity: @active.size)
         @active.each do |src|
           page = pages.last
           if page.full?
@@ -263,7 +263,7 @@ module TermUtil
       private def remove_last : Nil
         @tail.drop_rows(1)
         @total -= 1
-        if @tail.size == 0 && (prev = @tail.prev)
+        if @tail.empty? && (prev = @tail.prev)
           prev.next = nil
           @tail = prev
         end

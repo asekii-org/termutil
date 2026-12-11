@@ -109,7 +109,7 @@ class TermUtil::Terminal
   # :nodoc:
   def apc_dispatch(data : Bytes) : Nil
     return glyph_dispatch(data) if data.size >= 5 && data[0, 5] == "25a1;".to_slice
-    return unless data.size > 0 && data[0] == 'G'.ord
+    return if data.empty? || data[0] != 'G'.ord
     semi = data.index(';'.ord.to_u8)
     keys = semi ? data[1, semi - 1] : data[1..]
     payload = semi ? data[(semi + 1)..] : Bytes.empty

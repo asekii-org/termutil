@@ -13,7 +13,7 @@ class TermUtil::Terminal
       @tmux = Tmux::Session.new(self, cols, height)
       @events << Event::TmuxStarted.new
     end
-    if (session = @tmux) && @tmux_data.size > 0
+    if (session = @tmux) && !@tmux_data.empty?
       data = @tmux_data.to_slice.dup
       @tmux_data.clear
       session.feed(data)

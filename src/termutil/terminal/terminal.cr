@@ -167,7 +167,7 @@ module TermUtil
 
     # Returns whether output for the program is waiting.
     def output? : Bool
-      @output.size > 0
+      !@output.empty?
     end
 
     # Yields and clears the events the program caused.
