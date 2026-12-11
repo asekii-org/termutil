@@ -72,7 +72,7 @@ class TermUtil::Terminal
     return unless cell.rune == PLACEHOLDER
     marks = cell.cluster.try { |c| c.each_char.skip(1).map { |ch| DIACRITICS[ch]? }.to_a } || [] of Int32?
     return unless id = placeholder_color(cell.fg)
-    pid = cell.ul_color.try { |c| placeholder_color(c) } || 0_u32
+    pid = placeholder_color(cell.ul_color) || 0_u32
     row = marks[0]?
     col = marks[1]?
     high = marks[2]?

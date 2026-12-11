@@ -175,7 +175,7 @@ class TermUtil::Terminal
   private def decrqpsr(p : VT::Params) : Nil
     case p[0]
     when 1 then dcs_reply { |io| io << "1$u"; cursor_information(io) }
-    when 2 then dcs_reply { |io| io << "2$u" << @screen.tab_stops.map(&.+(1)).join('/') }
+    when 2 then dcs_reply { |io| io << "2$u"; @screen.tab_stops.join(io, '/') { |t, o| o << t + 1 } }
     end
   end
 

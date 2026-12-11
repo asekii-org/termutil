@@ -71,24 +71,24 @@ module TermUtil
   # One terminal cell as drawn and inspected: *rune* is its first code
   # point, *cluster* its whole grapheme cluster when it has more code
   # points (nil otherwise), *attr* its flags, *fg* and *bg* its colors
-  # (palette index or `TrueColor`), *ul_color* the underline color (nil:
-  # the foreground), *link* its hyperlink, *overline*, *multicell* its
-  # place in a text sizing block and *mark* the shell integration marks of
-  # its line (first cell).
+  # (palette index or `TrueColor`), *ul_color* the underline color
+  # (`Palette::UNSET`: the foreground), *link* its hyperlink, *overline*,
+  # *multicell* its place in a text sizing block and *mark* the shell
+  # integration marks of its line (first cell).
   struct Cell
     property rune : Rune
     property attr : Attr
     property cluster : String?
     property fg : UInt32
     property bg : UInt32
-    property ul_color : UInt32?
+    property ul_color : UInt32
     property link : Link?
     property overline : Bool
     property multicell : MultiCell?
     property mark : LineMark
 
     def initialize(@rune : Rune = 0x20_u32, @attr : Attr = Attr::None, @fg : UInt32 = 0_u32, @bg : UInt32 = 0_u32,
-                   @cluster : String? = nil, @mark : LineMark = LineMark::None, @ul_color : UInt32? = nil,
+                   @cluster : String? = nil, @mark : LineMark = LineMark::None, @ul_color : UInt32 = Palette::UNSET,
                    @link : Link? = nil, @overline : Bool = false, @multicell : MultiCell? = nil)
     end
 

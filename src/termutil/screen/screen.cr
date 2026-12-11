@@ -1102,9 +1102,8 @@ module TermUtil
         attr |= Attr::Wdummy if packed.width.tail?
         attr |= Attr::Protected if packed.protected?
         attr |= Attr::Wrap if x == r.page.cols - 1 && r.flags.wrapped?
-        ul = style.ul == Palette::UNSET ? nil : style.ul
         link = packed.link == 0 ? nil : r.page.links[packed.link]
-        TermUtil::Cell.new(packed.rune, attr, style.fg, style.bg, r.page.cluster(r.row, x), ul_color: ul,
+        TermUtil::Cell.new(packed.rune, attr, style.fg, style.bg, r.page.cluster(r.row, x), ul_color: style.ul,
           overline: style.overline, link: link, multicell: r.page.multi(r.row, x))
       end
     end

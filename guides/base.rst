@@ -21,7 +21,7 @@ Cells
 
 A ``Cell`` is one column of a screen row: ``rune`` (the code point, or
 ``cluster`` when a grapheme has several), ``attr`` (an ``Attr`` flag
-set), ``fg`` and ``bg`` (packed colors), ``ul_color`` (nil: the
+set), ``fg`` and ``bg`` (packed colors), ``ul_color`` (``Palette::UNSET``: the
 foreground), ``link`` (an OSC 8 ``Link``), ``overline`` and
 ``multicell`` (kitty text sizing). ``Cell#to_s`` is its text. The first
 cell of a row also carries the row's ``LineMark`` flags (``Prompt``,

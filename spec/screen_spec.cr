@@ -317,6 +317,7 @@ describe TermUtil::Terminal do
       t.cell(1, 0).fg.should eq TermUtil::TrueColor.pack(4, 5, 6)
       t.cell(1, 0).ul_color.should eq 9
       t.cell(2, 0).fg.should eq TermUtil::Palette::FOREGROUND
+      t.cell(2, 0).ul_color.should eq TermUtil::Palette::UNSET
     end
 
     it "takes bright colors" do

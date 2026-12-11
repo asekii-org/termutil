@@ -71,14 +71,15 @@ Cells (cell.cr)
     (an `elevate` context), Remote (`remote`, `container` or `vm`)
   struct Cell: one terminal cell as drawn and inspected
     .new(rune = 0x20, attr = Attr::None, fg = 0, bg = 0, cluster = nil,
-      mark = LineMark::None, ul_color = nil, link = nil,
+      mark = LineMark::None, ul_color = Palette::UNSET, link = nil,
       overline = false, multicell = nil)
     rune : Rune              its first code point
     cluster : String?        its whole grapheme cluster when it has more
                              code points, else nil
     attr : Attr              its flags
     fg, bg : UInt32          palette index or `TrueColor`
-    ul_color : UInt32?       underline color (nil: the foreground)
+    ul_color : UInt32        underline color (`Palette::UNSET`: the
+                             foreground)
     link : Link?             its hyperlink
     overline : Bool
     multicell : MultiCell?   its place in a text sizing block
