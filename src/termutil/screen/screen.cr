@@ -50,6 +50,10 @@ module TermUtil
       @pen_frees = 0_u64
       @link_id = 0_u16
       @link_frees = 0_u64
+      # Clusters joined lately, by the text before the mark and the mark, so a
+      # cluster printed again shares its String. Cleared at JOINS entries.
+      @rune_joins = {} of {UInt32, UInt32} => String
+      @text_joins = {} of {String, UInt32} => String
 
       def initialize(cols : Int32, rows : Int32, history : Int32, @modes : Modes, ambiguous : Int32 = 1)
         @list = PageList.new(cols, rows, history)
@@ -269,7 +273,7 @@ module TermUtil
         page = r.page
         x = @last_x
         cell = r[x]
-        text = joined(page.cluster(r.row, x), cell.rune.unsafe_chr, rune.unsafe_chr)
+        text = joined(page.cluster(r.row, x), cell.rune, rune)
         if w == 2 && cell.width.narrow? && x + 1 < row_cols(@last_y) && !(@cursor.pending? && @cursor.x == x)
           split_wide(r, x + 1)
           page.write(r.row, x, cell.with_width(Width::Wide))
@@ -291,17 +295,33 @@ module TermUtil
         page.set_cluster(r.row, x, text)
       end
 
-      # Returns *cluster*, or *head* without one, followed by *mark*, in one
-      # allocation.
-      private def joined(cluster : String?, head : Char, mark : Char) : String
-        n = cluster ? cluster.bytesize : head.bytesize
+      private JOINS      = 256
+      private JOIN_BYTES =  32
+
+      # Returns *cluster*, or *head* without one, followed by *mark*: the
+      # String of an earlier join when there is one. Clusters over JOIN_BYTES
+      # are not kept, so long runs of marks don't pin their every prefix.
+      private def joined(cluster : String?, head : UInt32, mark : UInt32) : String
+        if cluster
+          return concat(cluster, mark.unsafe_chr) if cluster.bytesize > JOIN_BYTES
+          @text_joins.clear if @text_joins.size >= JOINS
+          @text_joins.put_if_absent({cluster, mark}) { concat(cluster, mark.unsafe_chr) }
+        else
+          @rune_joins.clear if @rune_joins.size >= JOINS
+          @rune_joins.put_if_absent({head, mark}) { concat(head.unsafe_chr, mark.unsafe_chr) }
+        end
+      end
+
+      # Returns *text* followed by *mark* in one allocation.
+      private def concat(text : String | Char, mark : Char) : String
+        n = text.bytesize
         String.new(n + mark.bytesize) do |buf|
           i = 0
-          if cluster
-            buf.copy_from(cluster.to_unsafe, n)
+          if text.is_a?(String)
+            buf.copy_from(text.to_unsafe, n)
             i = n
           else
-            head.each_byte { |b| buf[i] = b; i += 1 }
+            text.each_byte { |b| buf[i] = b; i += 1 }
           end
           mark.each_byte { |b| buf[i] = b; i += 1 }
           {i, 0}

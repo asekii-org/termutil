@@ -42,6 +42,26 @@ describe TermUtil::Terminal do
       t.cell(5, 0).rune.should eq '!'.ord
     end
 
+    it "keeps repeated and long clusters apart" do
+      t = term(10, 2)
+      zalgo = "Z" + "\u{0335}" * 40
+      t.feed("e\u{0301}e\u{0301}\u{0302}e\u{0301}#{zalgo}e\u{0302}")
+      t.cell(0, 0).cluster.should eq "e\u{0301}"
+      t.cell(1, 0).cluster.should eq "e\u{0301}\u{0302}"
+      t.cell(2, 0).cluster.should eq "e\u{0301}"
+      t.cell(3, 0).cluster.should eq zalgo
+      t.cell(4, 0).cluster.should eq "e\u{0302}"
+    end
+
+    it "keeps clusters right on pages that reuse a dropped page's map" do
+      t = term(512, 2, history: 10) # 32 rows a page
+      2000.times { |i| t.feed("#{i % 10}\u{0301}\r\n") }
+      t.feed("a\u{0308}")
+      t.cell(0, 1).cluster.should eq "a\u{0308}"
+      t.cell(0, 0).cluster.should eq "9\u{0301}"
+      t.cell(0, -1).cluster.should eq "8\u{0301}"
+    end
+
     it "widens a cell for VS16" do
       t = term(10, 2)
       t.feed("❤️a")

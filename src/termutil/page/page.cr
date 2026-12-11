@@ -45,6 +45,7 @@ module TermUtil
       private THAWED = 4
 
       @spare = [] of Slice(Packed)
+      @spare_clusters = [] of Hash(Int32, String)
       @thawed = Deque(Page).new
       @scratch = Bytes.empty
       @lz4 = LZ4::HashTable.new
@@ -62,6 +63,18 @@ module TermUtil
       # Keeps *cells*, which nothing else may use any more, for `#take`.
       def give(cells : Slice(Packed)) : Nil
         @spare << cells if @spare.size < KEEP
+      end
+
+      # Returns an empty cluster map, one a released page used when kept.
+      def take_clusters : Hash(Int32, String)
+        @spare_clusters.pop? || {} of Int32 => String
+      end
+
+      # Keeps *clusters*, which nothing else may use any more, emptied for
+      # `#take_clusters`; their buffers stay, so the next page's map does
+      # not grow again from nothing.
+      def give_clusters(clusters : Hash(Int32, String)) : Nil
+        @spare_clusters << clusters.clear if @spare_clusters.size < KEEP
       end
 
       # Returns *raw* compressed.
@@ -99,7 +112,7 @@ module TermUtil
       property next : Page? = nil
       getter styles = StyleSet.new(Style::DEFAULT)
       getter links = LinkSet.new(NO_LINK)
-      @clusters = {} of Int32 => String
+      @clusters : Hash(Int32, String)
       @multis = {} of Int32 => MultiCell
       # Per row: `RowFlags` in the low half, the cell block in the high half.
       @rows : Slice(UInt64)
@@ -115,6 +128,7 @@ module TermUtil
       def initialize(@cols : Int32, @capacity : Int32 = Page.capacity_for(cols), @pool : CellPool? = nil)
         @rows = Slice(UInt64).new(@capacity) { |i| i.to_u64 << 32 }
         @cells = new_cells
+        @clusters = @pool.try(&.take_clusters) || {} of Int32 => String
       end
 
       private def new_cells : Slice(Packed)
@@ -323,8 +337,12 @@ module TermUtil
       # Gives the cells back to the pool once the page left its list. Any
       # later access finds the page blank.
       def release : Nil
-        return if @frozen
         return unless pool = @pool
+        unless @clusters.empty?
+          pool.give_clusters(@clusters)
+          @clusters = {} of Int32 => String
+        end
+        return if @frozen
         pool.give(@cells)
         @cells = Slice(Packed).empty
         @frozen = Bytes.empty
