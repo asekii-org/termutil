@@ -323,6 +323,7 @@ class TermUtil::Terminal
       @io << "\e]133;A;k=s\e\\" if flags.secondary_prompt?
       @io << "\e]133;D;1\e\\" if flags.failed?
       @io << "\e]133;C\e\\" if flags.output?
+      @io << "\e]1337;SetMark\e\\" if flags.mark?
     end
 
     private def print_cell(ref : Ref, x : Int32) : Nil

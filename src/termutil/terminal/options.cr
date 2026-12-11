@@ -10,9 +10,11 @@ module TermUtil
     # letters and digits a word selection takes. *resume* accepts OSC 7577
     # Program Resume reports; see `Terminal#resume_token`. *file_transfer*
     # passes kitty file transfer commands (OSC 5113) on as
-    # `Event::FileTransfer`; off, they are ignored.
+    # `Event::FileTransfer`; off, they are ignored. *report_titles* answers
+    # XTWINOPS 20 and 21 with the icon title and the title; off (a program
+    # could make a title the shell runs), they get no answer.
     record Options, history : Int32 = 10_000, reflow : Bool = true, ambiguous : Int32 = 1,
       answerback : String = "", pages : Int32 = 6, level : Int32 = 5, word_chars : String = "-_./~:@?&=%+#",
-      resume : Bool = false, file_transfer : Bool = false
+      resume : Bool = false, file_transfer : Bool = false, report_titles : Bool = false
   end
 end

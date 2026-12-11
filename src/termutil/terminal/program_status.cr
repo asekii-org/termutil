@@ -180,13 +180,6 @@ class TermUtil::Terminal
     @status_reported = false
   end
 
-  # OSC 9;9: an absolute path, maybe quoted, reported as a `file://` URI.
-  private def conemu_cwd(path : String) : Nil
-    path = path[1...-1] if path.size > 1 && path.starts_with?('"') && path.ends_with?('"')
-    return unless path.starts_with?('/')
-    osc_cwd("file://#{System.hostname}#{URI.encode_path(path)}")
-  end
-
   # OSC 9: a notification (iTerm2), or a ConEmu command such as
   # `4;state;progress` or `9;path` (the working directory).
   private def osc_conemu(arg : String) : Nil
@@ -194,7 +187,7 @@ class TermUtil::Terminal
     unless command.each_char.all?(&.ascii_number?) && !command.empty?
       return notify("", arg)
     end
-    return conemu_cwd(rest) if command == "9"
+    return local_cwd(rest) if command == "9"
     return unless command == "4" && !sep.empty? && !@status_reported
     st, _, pr = rest.partition(';')
     progress = pr.to_i?.try(&.clamp(0, 100))

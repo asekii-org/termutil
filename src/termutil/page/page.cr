@@ -28,6 +28,8 @@ module TermUtil
       Failed
       # OSC 133 A `k=s` or P `k=s|c`: a secondary prompt starts on this row.
       SecondaryPrompt
+      # OSC 1337 SetMark: the user can jump to this row.
+      Mark
 
       SIZE = DoubleWidth | DoubleTop | DoubleBottom
     end

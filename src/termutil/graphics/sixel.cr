@@ -5,7 +5,7 @@ class TermUtil::Terminal
   # Decodes sixel data (the body of `DCS P1 ; P2 ; P3 q … ST`) into RGBA.
   # Two passes: the first finds the extent, the second paints. Pixels take
   # the color their register has when written, registers start with the
-  # VT340 palette, and pixels never written stay transparent (or the
+  # VT340 palette (or keep the shared registers' colors), and pixels never written stay transparent (or the
   # background with P2 0 or 2).
   struct SixelDecoder
     # The widest and highest image decoded.
@@ -20,16 +20,31 @@ class TermUtil::Terminal
       {60, 33, 60}, {33, 60, 60}, {60, 60, 33}, {80, 80, 80},
     }
 
-    @palette = Slice(UInt32).new(REGISTERS, 0xff000000_u32)
     @width = 0
     @height = 0
 
-    def initialize(@data : Bytes)
+    # Decodes *data* with its own registers, or with *shared* ones that
+    # keep the colors it sets.
+    def initialize(@data : Bytes, @shared : Slice(UInt32)? = nil)
+      @palette = shared || Slice(UInt32).new(REGISTERS)
+    end
+
+    # Returns fresh registers holding the default colors.
+    def self.registers : Slice(UInt32)
+      regs = Slice(UInt32).new(REGISTERS)
+      fill_defaults(regs)
+      regs
+    end
+
+    protected def self.fill_defaults(regs : Slice(UInt32)) : Nil
+      regs.fill(0xff000000_u32)
+      VT340.each_with_index { |(r, g, b), i| regs[i] = rgba(pct(r), pct(g), pct(b)) }
     end
 
     # Returns width, height and pixels, nil when empty or too large.
     def decode(background : UInt32?) : {Int32, Int32, Bytes}?
-      reset_palette
+      start = @shared.try(&.dup)
+      reset_palette unless start
       scan(nil, 0)
       w = @width
       h = @height
@@ -37,7 +52,7 @@ class TermUtil::Terminal
       return nil if w.to_i64 * h * 4 > Graphics::LIMIT
       rgba = Bytes.new(w * h * 4)
       background.try { |bg| pixels(rgba).fill(bg) }
-      reset_palette
+      start ? @palette.copy_from(start) : reset_palette
       scan(rgba, w)
       {w, h, rgba}
     end
@@ -52,11 +67,10 @@ class TermUtil::Terminal
     end
 
     private def reset_palette : Nil
-      @palette.fill(0xff000000_u32)
-      VT340.each_with_index { |(r, g, b), i| @palette[i] = SixelDecoder.rgba(pct(r), pct(g), pct(b)) }
+      SixelDecoder.fill_defaults(@palette)
     end
 
-    private def pct(v : Int32) : Int32
+    protected def self.pct(v : Int32) : Int32
       (v.clamp(0, 100) * 255 + 50) // 100
     end
 
@@ -98,7 +112,7 @@ class TermUtil::Terminal
           if na >= 5
             case args[1]
             when 1 then @palette[reg] = hls(args[2], args[3], args[4])
-            when 2 then @palette[reg] = SixelDecoder.rgba(pct(args[2]), pct(args[3]), pct(args[4]))
+            when 2 then @palette[reg] = SixelDecoder.rgba(SixelDecoder.pct(args[2]), SixelDecoder.pct(args[3]), SixelDecoder.pct(args[4]))
             end
           end
           color = @palette[reg]
@@ -188,6 +202,10 @@ class TermUtil::Terminal
     end
   end
 
+  # The registers images share while mode 1070 is reset; nil until one
+  # needs them.
+  @sixel_registers : Slice(UInt32)? = nil
+
   # Draws the sixel image of a `DCS P1 ; P2 ; P3 q` with *p2* (1: unset
   # pixels stay transparent).
   private def sixel_image(p2 : Int32, data : Bytes) : Nil
@@ -197,7 +215,8 @@ class TermUtil::Terminal
            r, g, b = @colors[Palette::BACKGROUND]
            SixelDecoder.rgba(r.to_i, g.to_i, b.to_i)
          end
-    return unless decoded = SixelDecoder.new(data).decode(bg)
+    shared = @sixel_registers ||= SixelDecoder.registers unless @modes[Mode::SixelPrivateColors]
+    return unless decoded = SixelDecoder.new(data, shared).decode(bg)
     w, h, pixels = decoded
     image = Image.new(0_u32, 0_u32, w, h, pixels)
     @graphics.add(image)
@@ -207,10 +226,15 @@ class TermUtil::Terminal
       place_image(image, still: true)
       @screen.cursor = saved
     else
-      start = @screen.cursor.x
+      start = @screen.cursor.x - (@modes[Mode::Origin] ? @screen.left : 0)
       p = place_image(image, still: true)
-      p.rows.times { @screen.index }
-      @screen.column_to(start - (@modes[Mode::Origin] ? @screen.left : 0))
+      if @modes[Mode::SixelCursorRight]
+        (p.rows - 1).times { @screen.index }
+        @screen.column_to(start + p.cols)
+      else
+        p.rows.times { @screen.index }
+        @screen.column_to(start)
+      end
     end
   end
 

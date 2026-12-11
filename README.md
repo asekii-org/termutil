@@ -283,8 +283,9 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
     title : String, icon_title : String
                              the titles the program set (OSC 0, 1, 2); `""`
                              before
-    cursor_style : Int32     DECSCUSR: 0-1 blinking block, 2 block, 3 blinking
-                             underline, 4 underline, 5 blinking bar, 6 bar
+    cursor_style : Int32     DECSCUSR (and OSC 1337 CursorShape): 0-1
+                             blinking block, 2 block, 3 blinking underline, 4
+                             underline, 5 blinking bar, 6 bar
     #cols : Int32, #rows : Int32
                              the main area, without a status line
     #height : Int32          the whole terminal, status line included
@@ -320,7 +321,8 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
   record Options(history : Int32 = 10_000, reflow : Bool = true, ambiguous :
     Int32 = 1, answerback : String = "", pages : Int32 = 6, level : Int32 = 5,
     word_chars : String = "-_./~:@?&=%+#", resume : Bool = false,
-    file_transfer : Bool = false): settings fixed when a `Terminal` is made.
+    file_transfer : Bool = false, report_titles : Bool = false): settings
+    fixed when a `Terminal` is made.
     *history* is the rows of history kept, *reflow* rewraps text when the
     columns change, *ambiguous* the width of East Asian Ambiguous characters
     (1 or 2), *answerback* what ENQ sends, *pages* the number of VT pages
@@ -328,7 +330,10 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
     *word_chars* the characters besides letters and digits a word selection
     takes. *resume* accepts OSC 7577 Program Resume reports (see
     `#resume_token`); *file_transfer* passes kitty file transfer commands (OSC
-    5113) on as `Event::FileTransfer`, else they are ignored.
+    5113) on as `Event::FileTransfer`, else they are ignored;
+    *report_titles* answers XTWINOPS 20 and 21 with the icon title and the
+    title, else they get no answer (a program could make a title the shell
+    runs).
   VERSION                    the shard's version (from shard.yml at compile
                              time), the default of .program_version
   .program_name : String     (class property) the embedding program's name,
@@ -353,6 +358,10 @@ Modes (terminal/modes.cr)
       NoClearOnColumns 95, RightToLeftCopy 96, CrtSaver 97, AutoResize 98,
       ModemControl 99, AutoAnswerback 100, ConcealAnswerback 101, IgnoreNull
       102, HalfDuplex 103, SecondaryKeyboard 104, Overscan 106.
+    Sixel: SixelPrivateColors 1070 (set at power-on: each image starts from
+      the default color registers; reset, images share theirs),
+      SixelCursorRight 8452 (the cursor goes right of an image on its last
+      row, not below it).
     xterm and later: MouseButtons 1000, MouseDrag 1002, MouseMotion 1003,
       FocusEvents 1004, MouseUtf8 1005, MouseSgr 1006, AlternateScroll 1007,
       MouseUrxvt 1015, MouseSgrPixels 1016 (also the pointer leaving),
@@ -371,8 +380,8 @@ Events (terminal/events.cr)
     IconTitle(text : String)
                              OSC 0, 1
     Resize(cols : Int32?, rows : Int32?)
-                             DECCOLM, DECSCPP, DECSLPP, DECSNLS; nil keeps
-                             that dimension
+                             DECCOLM, DECSCPP, DECSLPP, DECSNLS, XTWINOPS 4
+                             and 8; nil keeps that dimension
     ColorsChanged            OSC 4, 5, 10-12, 104, 105, 110-112; see
                              `Terminal#colors`
     Clipboard(targets : String, text : String)
@@ -433,7 +442,21 @@ Events (terminal/events.cr)
                              OSC 5113 with `Options#file_transfer`; *command*
                              is everything after `5113;`; answer with
                              `Terminal#file_transfer_reply`
+    WindowOp(action : WindowAction)
+                             XTWINOPS 1, 2, 5-7, 9, 10, OSC 1337 StealFocus
+    WindowMove(x : Int32, y : Int32)
+                             XTWINOPS 3: move the window to *x*, *y* pixels
+    Attention(request : AttentionRequest)
+                             OSC 1337 RequestAttention
+    Badge(format : String)   OSC 1337 SetBadgeFormat; empty removes it; may
+                             hold iTerm2 interpolations such as
+                             `\(user.name)`; see `Terminal#badge`
+    LedsChanged(leds : Leds) DECLL; see `Terminal#leds`
   alias AnyEvent: any `Event`, the union of the records above.
+  enum WindowAction: Deiconify, Iconify, Raise, Lower, Refresh, Restore,
+    Maximize, MaximizeVertically, MaximizeHorizontally, FullscreenOff,
+    FullscreenOn, FullscreenToggle, Focus.
+  enum AttentionRequest: Start (`yes`), Stop (`no`), Once, Fireworks.
 
 Input (terminal/input.cr, terminal/keyboard.cr, terminal/mouse.cr)
   #key(event : KeyEvent) : Bool
@@ -463,6 +486,10 @@ Input (terminal/input.cr, terminal/keyboard.cr, terminal/mouse.cr)
   enum MouseAction: what a mouse report is about: Press, Release, Motion,
     Enter (the pointer entered the terminal), Leave (left it).
   #mouse_tracking? : Bool    whether the program wants mouse reports
+  #shift_to_program? : Bool  whether the program asked for Shift with its
+                             mouse reports (XTSHIFTESCAPE 1); false (the
+                             default) the host keeps Shift and the mouse for
+                             itself, to select text
   #mouse(action : MouseAction, button : Int32, col : Int32, row : Int32, mods
       : Mods = Mods::None, held : Bool = false, pixel : {Int32, Int32}? = nil)
       : Bool
@@ -550,7 +577,11 @@ terminal/pointer.cr, terminal/multi_cursor.cr, terminal/smooth_scroll.cr)
                              nil before
   user_vars : Hash(String, String)
                              the user variables the program set (OSC 1337
-                             SetUserVar)
+                             SetUserVar); `ReportVariable` answers `user.*`,
+                             `session.columns`, `session.rows` and
+                             `session.path`
+  badge : String             the badge format the program set (OSC 1337
+                             SetBadgeFormat), `""` without one
   command_line : String?     the command line the shell reported (OSC 633 E),
                              nil before
   #click_prompt(col : Int32, row : Int32) : Bool
@@ -565,6 +596,8 @@ terminal/pointer.cr, terminal/multi_cursor.cr, terminal/smooth_scroll.cr)
                              scrolls the view to the *delta*-th prompt above
                              (negative) or below (positive) the view's top
                              row; whether one was found
+  #scroll_to_mark(delta : Int32) : Bool
+                             the same for the rows OSC 1337 SetMark marked
   #last_command_output : String?
                              the text the last command printed: from the last
                              row marked as output (OSC 133 C) up to the prompt
@@ -821,6 +854,32 @@ Images (graphics/images.cr, graphics/placeholders.cr, graphics/decoder.cr)
                              (property) the size of a cell in pixels, which
                              images are measured in; the embedder sets it. {8,
                              16}
+
+Window and device (terminal/window.cr, terminal/device.cr)
+  iconified? : Bool          (property) what XTWINOPS 11 reports; the
+                             embedder sets it. false
+  window_position : {Int32, Int32}
+                             (property) the window's place on the screen in
+                             pixels, for XTWINOPS 13. {0, 0}
+  screen_pixels : {Int32, Int32}?
+                             (property) the screen's size in pixels, for
+                             XTWINOPS 15 and 19 and the 0 sizes of 4 and 8;
+                             nil (unknown) reports the text area
+  leds : Leds                the keyboard LEDs the program lit (DECLL)
+  bell_volume : BellVolume, margin_bell_volume : BellVolume
+                             DECSWBV and DECSMBV; BEL sends `Event::Bell`
+                             whatever they are
+  enum Leds (flags): NumLock, CapsLock, ScrollLock.
+  enum BellVolume: Off, Low, High.
+  Titles: XTWINOPS 22 and 23 save and restore the title (2), the icon title
+    (1) or both (0); XTSMTITLE and XTRMTITLE (`CSI > Ps t`, `CSI > Ps T`)
+    set titles and report them in hex (0, 1) and in UTF-8 (2, 3; else
+    Latin-1).
+  XTCHECKSUM (`CSI Ps # y`) changes how DECRQCRA sums: 1 not negated, 2
+    without attributes, 16 whole code points and combining marks instead of
+    their low 8 bits; 4 and 8 change nothing, termutil counts blank and
+    unwritten cells. XTREPORTSGR (`CSI t ; l ; b ; r # |`) answers the SGR
+    attributes every cell of the rectangle shares.
   #placements : Array(Placement)
                              the images showing on the screen in view
   record DecodedImage(width : Int32, height : Int32, frames : Array(Bytes),

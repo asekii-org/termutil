@@ -128,6 +128,12 @@ module TermUtil
       # (?19997): the terminal handles the interrupt, quit and suspend keys
       # itself instead of the program.
       TermiosSignals
+      # (?1070): each sixel image starts from the default color registers;
+      # reset, images share theirs.
+      SixelPrivateColors
+      # (?8452): after a sixel image the cursor goes right of it on its
+      # last row, not below it.
+      SixelCursorRight
     end
 
     # :nodoc:
@@ -163,6 +169,7 @@ module TermUtil
       {Mode::MouseSgrPixels, true, 1016, false}, {Mode::MouseDetailed, true, 5523, false},
       {Mode::ColorSchemeReports, true, 2031, false}, {Mode::VisibilityReports, true, 2033, false},
       {Mode::InBandResize, true, 2048, false}, {Mode::BidiAutodetect, true, 2501, false},
+      {Mode::SixelPrivateColors, true, 1070, true}, {Mode::SixelCursorRight, true, 8452, false},
       {Mode::PasteEvents, true, 5522, false}, {Mode::TermiosSignals, true, 19997, false},
     }
 

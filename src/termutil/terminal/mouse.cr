@@ -34,6 +34,17 @@ class TermUtil::Terminal
   @mouse_counts = StaticArray(Int32, 5).new(1)
   @scroll_rest = {0.0, 0.0}
 
+  # Returns whether the program asked for Shift with its mouse reports
+  # (XTSHIFTESCAPE 1). Off (0, the default), the host keeps Shift and the
+  # mouse for itself, to select text, and reports only without Shift.
+  getter? shift_to_program = false
+
+  # XTSHIFTESCAPE: 0 and 1; xterm's 2 and 3 (what its resources allow)
+  # are ignored.
+  private def xtshiftescape(p : VT::Params) : Nil
+    @shift_to_program = p[0] == 1 if p[0] <= 1
+  end
+
   # Returns whether the program wants mouse reports.
   def mouse_tracking? : Bool
     TRACKING.any? { |m| @modes[m] }

@@ -12,8 +12,8 @@ module TermUtil
       # The icon title changed (OSC 0, OSC 1).
       record IconTitle, text : String
 
-      # The program asked for a size (DECCOLM, DECSCPP, DECSLPP, DECSNLS);
-      # nil keeps that dimension.
+      # The program asked for a size (DECCOLM, DECSCPP, DECSLPP, DECSNLS,
+      # XTWINOPS 4 and 8); nil keeps that dimension.
       record Resize, cols : Int32?, rows : Int32?
 
       # The program changed colors (OSC 4, 10-12, 104, 110-112); see
@@ -116,6 +116,27 @@ module TermUtil
       # `Options#file_transfer` on: *command* is everything after `5113;`.
       # Answer with `Terminal#file_transfer_reply`.
       record FileTransfer, command : String
+
+      # The program asked for *action* on the window (XTWINOPS, OSC 1337
+      # StealFocus).
+      record WindowOp, action : WindowAction
+
+      # The program asked to move the window to *x*, *y* pixels on the
+      # screen (XTWINOPS 3).
+      record WindowMove, x : Int32, y : Int32
+
+      # The program asks for the user's attention (OSC 1337
+      # RequestAttention).
+      record Attention, request : AttentionRequest
+
+      # The program set the badge, text shown over the terminal (OSC 1337
+      # SetBadgeFormat); *format* is empty to remove it and may hold
+      # iTerm2 interpolations such as `\(user.name)`. See `Terminal#badge`.
+      record Badge, format : String
+
+      # The program lit or put out keyboard LEDs (DECLL); see
+      # `Terminal#leds`.
+      record LedsChanged, leds : Leds
     end
 
     # Any `Event`.
@@ -125,6 +146,7 @@ module TermUtil
                      Event::Prompt | Event::CommandFinished | Event::SizeChanged | Event::ChildExited | Event::ForegroundChanged |
                      Event::Notification | Event::ActivationRequest | Event::PointerChanged | Event::FileTransfer |
                      Event::UserVar | Event::DropAccept | Event::DropRead |
-                     Event::DropFinish | Event::DragStart
+                     Event::DropFinish | Event::DragStart | Event::WindowOp | Event::WindowMove |
+                     Event::Attention | Event::Badge | Event::LedsChanged
   end
 end

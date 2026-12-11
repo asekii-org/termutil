@@ -8,11 +8,10 @@ class TermUtil::Terminal
   # Operating system commands.
   private def osc(code : Int32, arg : String, bell : Bool) : Nil
     case code
-    when 0
-      set_title(arg)
-      set_icon(arg)
-    when 1                            then set_icon(arg)
-    when 2                            then set_title(arg)
+    when 0..2
+      return unless text = title_text(arg)
+      set_title(text) unless code == 1
+      set_icon(text) unless code == 2
     when 4                            then osc_palette(arg, bell)
     when 5                            then osc_special(arg, bell)
     when 7                            then osc_cwd(arg)
@@ -42,43 +41,6 @@ class TermUtil::Terminal
     end
   end
 
-  # Returns the user variables the program set (OSC 1337 SetUserVar).
-  getter user_vars = {} of String => String
-
-  # OSC 1337 (iTerm2): `SetUserVar=name=base64` (no `=value` unsets),
-  # `Capabilities` and `ReportCellSize`.
-  private def osc_iterm(arg : String, bell : Bool) : Nil
-    case arg
-    when "Capabilities"
-      return osc_reply(bell) { |io| io << "1337;Capabilities=" << features }
-    when "ReportCellSize"
-      cw, ch = @cell_pixels
-      return osc_reply(bell) { |io| io << "1337;ReportCellSize=" << ch.to_f << ';' << cw.to_f << ";1.0" }
-    when "FileEnd"
-      return iterm_file_end
-    when .starts_with?("File=")
-      return iterm_file(arg[5..])
-    when .starts_with?("MultipartFile=")
-      return iterm_multipart(arg[14..])
-    when .starts_with?("FilePart=")
-      return iterm_part(arg[9..])
-    end
-    arg.split(';').each do |record|
-      key, _, val = record.partition('=')
-      next unless key == "SetUserVar"
-      name, eq, data = val.partition('=')
-      next if name.empty?
-      if eq.empty?
-        @user_vars.delete(name)
-        @events << Event::UserVar.new(name, nil)
-      else
-        value = String.new(Base64.decode(data)).scrub rescue next
-        @user_vars[name] = value
-        @events << Event::UserVar.new(name, value)
-      end
-    end
-  end
-
   private def osc_cwd(uri : String) : Nil
     @working_directory = uri
     host = path = nil
@@ -90,6 +52,14 @@ class TermUtil::Terminal
       end
     end
     @events << Event::WorkingDirectory.new(uri, host, path)
+  end
+
+  # An absolute path, maybe quoted, reported as a `file://` URI (OSC 9;9,
+  # OSC 1337 CurrentDir).
+  private def local_cwd(path : String) : Nil
+    path = path[1...-1] if path.size > 1 && path.starts_with?('"') && path.ends_with?('"')
+    return unless path.starts_with?('/')
+    osc_cwd("file://#{System.hostname}#{URI.encode_path(path)}")
   end
 
   # OSC 8: `params;uri` starts a hyperlink, an empty URI ends it.
@@ -266,13 +236,24 @@ class TermUtil::Terminal
   # Scrolls the view to the *delta*-th prompt above (negative) or below
   # (positive) the view's top row; returns whether one was found.
   def scroll_to_prompt(delta : Int32) : Bool
+    scroll_to_row(delta, &.prompt?)
+  end
+
+  # Scrolls the view to the *delta*-th mark (OSC 1337 SetMark) above
+  # (negative) or below (positive) the view's top row; returns whether
+  # one was found.
+  def scroll_to_mark(delta : Int32) : Bool
+    scroll_to_row(delta, &.mark?)
+  end
+
+  private def scroll_to_row(delta : Int32, & : RowFlags -> Bool) : Bool
     return false if delta == 0
     list = shown_screen.list
     ref = list.at(view_top)
     step = delta < 0 ? -1 : 1
     left = delta.abs
     while ref = list.offset(ref, step)
-      next unless ref.flags.prompt?
+      next unless yield ref.flags
       left -= 1
       next unless left == 0
       top = list.index(ref)

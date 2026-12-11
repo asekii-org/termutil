@@ -85,9 +85,7 @@ class TermUtil::Terminal
     list = @screen.list
     case p[0]
     when 3
-      @screen.clear_history
-      @graphics.delete(true) { |pl| pl.list.same?(list) && pl.index < list.active_top }
-      damage
+      clear_scrollback
     when 2
       @screen.erase_display(2)
       @graphics.delete(true) { |pl| pl.list.same?(list) && pl.index >= list.active_top }
@@ -99,6 +97,14 @@ class TermUtil::Terminal
     else
       @screen.erase_display(p[0])
     end
+  end
+
+  # Drops the history and the images in it (ED 3, OSC 1337 ClearScrollback).
+  private def clear_scrollback : Nil
+    list = @screen.list
+    @screen.clear_history
+    @graphics.delete(true) { |pl| pl.list.same?(list) && pl.index < list.active_top }
+    damage
   end
 
   private def decsed(p : VT::Params) : Nil
@@ -399,30 +405,6 @@ class TermUtil::Terminal
     @events << Event::Resize.new(nil, p[0]) if p[0] > 0
   end
 
-  # xterm window operations; 24 and above is DECSLPP.
-  private def window_ops(p : VT::Params) : Nil
-    case op = p[0]
-    when 14
-      cw, ch = @cell_pixels
-      csi_reply { |io| io << "4;" << rows * ch << ';' << cols * cw << 't' }
-    when 16
-      cw, ch = @cell_pixels
-      csi_reply { |io| io << "6;" << ch << ';' << cw << 't' }
-    when 18
-      csi_reply { |io| io << "8;" << rows << ';' << cols << 't' }
-    when 22
-      @titles << {@title, @icon_title}
-      @titles.shift if @titles.size > 10
-    when 23
-      if saved = @titles.pop?
-        set_title(saved[0]) unless saved[0] == @title
-        set_icon(saved[1]) unless saved[1] == @icon_title
-      end
-    else
-      @events << Event::Resize.new(nil, op) if op >= 24
-    end
-  end
-
   # ---- rendition and protection
 
   private def decsca(p : VT::Params) : Nil
@@ -720,8 +702,12 @@ class TermUtil::Terminal
     end
     @status_type = 0
     @stream_attrs = false
-    @titles.clear
-    @user_vars.clear
+    reset_window
+    reset_iterm
+    reset_device
+    @checksum_ext = ChecksumExt::None
+    @shift_to_program = false
+    @sixel_registers = nil
     clear_clipboard_state
     dnd_clear
     @udk.clear

@@ -59,6 +59,9 @@ class TermUtil::Terminal
     {"", "#", 'P', :xtpushcolors}, {"", "#", 'Q', :xtpopcolors}, {"", "#", 'R', :xtreportcolors},
     {"", "#", '{', :xtpushsgr}, {"", "#", 'p', :xtpushsgr}, {"", "#", '}', :xtpopsgr}, {"", "#", 'q', :xtpopsgr},
     {"", " ", 'p', :decsscls},
+    {"", "", 'q', :decll}, {"", " ", 't', :decswbv}, {"", " ", 'u', :decsmbv},
+    {">", "", 'T', :xtrmtitle}, {">", "", 't', :xtsmtitle}, {">", "", 's', :xtshiftescape},
+    {"", "#", 'y', :xtchecksum}, {"", "#", '|', :xtreportsgr},
   )
 
   esc_table(

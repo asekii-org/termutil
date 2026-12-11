@@ -76,6 +76,12 @@ The full API is in `README.md` ("API reference").
   shard's version, and hold for every terminal and PTY.
 - `Terminal` never sends `ForegroundChanged`; a host polling
   `PTY#foreground_pid` builds it for its own listeners.
+- XTWINOPS 20 and 21 (title reports) get no answer unless
+  `Options#report_titles`; window sizes and positions they report come
+  from `Terminal#window_position`, `#screen_pixels`, `#iconified?` and
+  `#cell_pixels`, which the host sets.
+- `Terminal#shift_to_program?` (XTSHIFTESCAPE) only informs the host;
+  `#mouse` reports Shift either way.
 - `CommandFinished#exit_code` is nil when the shell sent none;
   `WorkingDirectory#path` is nil unless the URI is `file://`.
 - Guides in `guides/` (reStructuredText): `terminal.rst`, `input.rst`,

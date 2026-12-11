@@ -52,7 +52,6 @@ module TermUtil
     # DECSACE: DECCARA and DECRARA work on the text stream.
     @stream_attrs = false
     @scroll_speed = 0
-    @titles = [] of {String, String}
     # DECUDK: what each user-defined key sends, by its number (17-34).
     @udk = {} of Int32 => Bytes
     # DECAUPSS: the user-preferred supplemental set.
@@ -299,12 +298,14 @@ module TermUtil
 
     # :nodoc:
     def print(rune : UInt32) : Nil
+      return copy_rune(rune) if @iterm_copy
       return if vt52_address(rune)
       @screen.print(rune)
     end
 
     # :nodoc:
     def print_ascii(bytes : Bytes) : Nil
+      return copy_bytes(bytes) if @iterm_copy
       while @vt52_need > 0 && !bytes.empty?
         vt52_address(bytes[0].to_u32)
         bytes = bytes[1..]
@@ -314,6 +315,7 @@ module TermUtil
 
     # :nodoc:
     def execute(byte : UInt8) : Nil
+      return copy_rune(byte.to_u32) if @iterm_copy && byte.in?(0x09, 0x0a, 0x0d)
       @vt52_need = 0
       case byte
       when 0x05 then answerback
@@ -447,6 +449,9 @@ require "./pointer"
 require "./clipboard"
 require "./multi_cursor"
 require "./vt52"
+require "./window"
+require "./device"
+require "./iterm_osc"
 require "./input"
 require "./mouse"
 require "./activation"

@@ -38,10 +38,16 @@ in ``Terminal::Event``; ``Terminal::Event::AnyEvent`` is their union.
 - ``WorkingDirectory(uri, host, path)`` (OSC 7).
 - ``Prompt`` and ``CommandFinished(exit_code, command_line)`` from shell
   integration.
-- ``UserVar(name, value)`` (OSC 1337 ``SetUserVar``).
+- ``UserVar(name, value)`` (OSC 1337 ``SetUserVar``), ``Badge(format)``
+  (``SetBadgeFormat``) and ``Attention(request)``
+  (``RequestAttention``).
+- ``WindowOp(action)`` and ``WindowMove(x, y)``: XTWINOPS asks to
+  iconify, raise, maximize, go full screen or move the window; OSC 1337
+  ``StealFocus`` is ``WindowOp(Focus)``.
+- ``LedsChanged(leds)`` (DECLL).
 - ``StatusChanged(id, status)``, the program status records below.
 - ``ColorsChanged``, ``PointerChanged(shape)``, ``Resize(cols, rows)``
-  (a program asked for a size), ``SizeChanged(cols, rows)`` (after
+  (a program asked for a size, XTWINOPS 4 and 8 too), ``SizeChanged(cols, rows)`` (after
   ``Terminal#resize``) and ``ChildExited(status)`` (after
   ``Terminal#program_exited``).
 - ``ResumeChanged(pid, cwd, reason)``; see the resume guide.
@@ -137,6 +143,17 @@ User variables (OSC 1337 ``SetUserVar``, value in base64) land in
 
    term.feed("\e]1337;SetUserVar=job=#{Base64.strict_encode("build")}\a")
    term.user_vars  # => {"job" => "build"}
+
+The other OSC 1337 commands: ``CurrentDir`` sends ``WorkingDirectory``
+as OSC 7 does, ``ClearScrollback`` drops the history, ``SetMark`` marks
+the cursor's row for ``Terminal#scroll_to_mark``, ``CursorShape`` sets
+``Terminal#cursor_style``, text between ``CopyToClipboard`` and
+``EndCopy`` goes to the clipboard as ``Clipboard("c", text)`` and is not
+shown, and ``ReportVariable`` answers ``user.*``, ``session.columns``,
+``session.rows`` and ``session.path``.
+
+Titles are reported (XTWINOPS 20 and 21) only with
+``Options.new(report_titles: true)``.
 
 Program status
 --------------

@@ -305,9 +305,31 @@ class TermUtil::Terminal
 
   # ---- checksum (DECRQCRA)
 
+  # How DECRQCRA sums (XTCHECKSUM); xterm's bits.
+  @[Flags]
+  private enum ChecksumExt
+    # Report the sum, not its negation.
+    Positive
+    # Leave out the video attributes.
+    NoAttributes
+    # Count blank cells; termutil always does.
+    NoTrim
+    # Count cells never written; termutil always does.
+    Drawn
+    # Count whole code points and combining marks, not their low 8 bits.
+    Wide
+  end
+
+  @checksum_ext = ChecksumExt::None
+
+  private def xtchecksum(p : VT::Params) : Nil
+    @checksum_ext = ChecksumExt.new(p[0] & 0x1f)
+  end
+
   private def decrqcra(p : VT::Params) : Nil
     id = p[0]
     screen = page_for(p[1, 1])
+    ext = @checksum_ext
     sum = 0
     if area = rect(p, 2, screen)
       t, l, b, r = area
@@ -315,8 +337,9 @@ class TermUtil::Terminal
         (l..r).each do |x|
           cell = screen.cell(x, y)
           next if cell.attr.wdummy?
+          sum += checksum_text(cell, ext.wide?)
+          next if ext.no_attributes?
           a = cell.attr
-          sum += cell.rune == 0 ? 0x20 : cell.rune.to_i
           sum += 0x10 if a.reverse?
           sum += 0x20 if a.underline?
           sum += 0x40 if a.blink?
@@ -325,7 +348,41 @@ class TermUtil::Terminal
         end
       end
     end
-    dcs_reply { |io| io << id << "!~"; (-sum & 0xffff).to_s(io, 16, upcase: true, precision: 4) }
+    sum = -sum unless ext.positive?
+    dcs_reply { |io| io << id << "!~"; (sum & 0xffff).to_s(io, 16, upcase: true, precision: 4) }
+  end
+
+  # The text part of *cell*'s checksum: the low 8 bits of its first code
+  # point, or with *wide* every code point of its cluster.
+  private def checksum_text(cell : TermUtil::Cell, wide : Bool) : Int32
+    return 0x20 if cell.rune == 0
+    return (cell.rune & 0xff).to_i unless wide
+    cluster = cell.cluster || return cell.rune.to_i
+    cluster.each_char.sum(&.ord)
+  end
+
+  # XTREPORTSGR: the SGR attributes every cell of the rectangle shares, as
+  # `CSI Ps m`.
+  private def xtreportsgr(p : VT::Params) : Nil
+    return unless area = rect(p, 0)
+    t, l, b, r = area
+    first = @screen.cell(l, t)
+    attr = first.attr & Attr::SGR_RESET
+    ul = first.attr.underline_style
+    fg, bg, ul_color, overline = first.fg, first.bg, first.ul_color, first.overline
+    (t..b).each do |y|
+      (l..r).each do |x|
+        cell = @screen.cell(x, y)
+        attr &= cell.attr
+        ul = UnderlineStyle::None unless cell.attr.underline_style == ul
+        fg = Palette::FOREGROUND unless cell.fg == fg
+        bg = Palette::BACKGROUND unless cell.bg == bg
+        ul_color = Palette::UNSET unless cell.ul_color == ul_color
+        overline &&= cell.overline
+      end
+    end
+    style = Style.new(fg, bg, ul_color, attr.with_underline(ul), overline)
+    csi_reply { |io| sgr_params(io, style); io << 'm' }
   end
 
   # ---- other reports
