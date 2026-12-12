@@ -1,37 +1,7 @@
 require "uri"
 
-module TermUtil
-  class Terminal
-    # A program's report of what it is doing (OSC 7501 Program Status).
-    #
-    # *id* is `""` for the program's root record, else a `/`-separated path
-    # such as `"build/test"`. *kind* is set only when *state* is `Blocked`,
-    # *progress* (0-100) only when it is `Working` or `Blocked`. *app* is the
-    # value the report carried; `Terminal#program_app` resolves the inherited one.
-    record ProgramStatus, id : String, state : State, kind : Kind? = nil, progress : Int32? = nil,
-      app : String? = nil, title : String? = nil, message : String? = nil do
-      enum State
-        Idle
-        Working
-        Done
-        Blocked
-        Error
-      end
-
-      enum Kind
-        Permission
-        Question
-        Auth
-      end
-
-      # Returns true for `Working` and `Blocked`, the states a program's exit
-      # or the next prompt removes.
-      def active? : Bool
-        state.working? || state.blocked?
-      end
-    end
-  end
-end
+require "./program_status_record"
+require "../report"
 
 class TermUtil::Terminal
   private STATUS_RECORDS  =  256
@@ -102,7 +72,7 @@ class TermUtil::Terminal
       end
     end
     return unless state
-    return if id && !status_id?(id)
+    return if id && !Report.id?(id)
     id ||= ""
     @status_reported = true
     return clear_statuses(id) if state == "clear"
@@ -114,20 +84,8 @@ class TermUtil::Terminal
     kind = blocked ? kind.try { |k| ProgramStatus::Kind.parse?(k) if k.each_char.all?(&.ascii_lowercase?) } : nil
     progress = progress.try { |p| p.to_i?(whitespace: false) if p.each_char.all?(&.ascii_number?) }
     progress = nil unless (blocked || st.working?) && progress.try(&.in?(0..100))
-    app = nil unless app.try { |a| name_part?(a) }
+    app = nil unless app.try { |a| Report.name?(a) }
     put_status ProgramStatus.new(id, st, kind, progress, app, title, message)
-  end
-
-  # Returns true when *id* is 1-8 segments of `[A-Za-z0-9_.+-]{1,32}` joined
-  # by `/`, 263 bytes at most (what those limits allow, as in kitty).
-  private def status_id?(id : String) : Bool
-    return false if id.bytesize > 263
-    parts = id.split('/')
-    parts.size <= 8 && parts.all? { |part| name_part?(part) }
-  end
-
-  private def name_part?(s : String) : Bool
-    1 <= s.size <= 32 && s.each_char.all? { |c| c.ascii_alphanumeric? || c.in?('_', '.', '+', '-') }
   end
 
   # Decodes base64 *value* into one line of UTF-8 text; nil when it does not

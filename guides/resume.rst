@@ -175,7 +175,33 @@ subcommands never resumed.
    # => TermUtil::Terminal::UntrustedReason::DirNotAllowed
 
 ``ResumeRules#<<`` replaces a rule of the same name; ``#[]?(name)``
-looks one up.
+looks one up. ``#command(name, id)`` returns the command the rule *name*
+rebuilds for session *id* (nil when the rule detects, is unknown or its
+matcher rejects *id*):
+
+.. code-block:: crystal
+
+   RR.builtin.command("codex", "0199a2b3-4c5d-7e8f-9012-3456789abcde")
+   # => ["codex", "resume", "0199a2b3-4c5d-7e8f-9012-3456789abcde"]
+
+Reporting
+---------
+
+A program, or a hook running beneath it, reports with
+``TermUtil::Report`` (``require "termutil/report"``, no other part of
+termutil needed). Each method returns the sequence to write to the
+program's terminal:
+
+.. code-block:: crystal
+
+   token = TermUtil::Report.token  # OSC7577_TOKEN, nil outside a terminal that accepts reports
+   argv = ["codex", "resume", session]
+   STDOUT << TermUtil::Report.resume(argv, token, pid: agent_pid, cwd: Dir.current) if token
+   STDOUT << TermUtil::Report.clear_resume(token, pid: agent_pid) if token
+
+``pid`` is the process the record names (the program, not the hook);
+``time`` defaults to now. ``Report.status`` and ``Report.clear_status``
+write OSC 7501 (see `Events <events.rst>`_).
 
 Detected programs
 -----------------

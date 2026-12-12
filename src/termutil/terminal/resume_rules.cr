@@ -249,6 +249,28 @@ class TermUtil::Terminal
       @rules[name]?
     end
 
+    # Returns the command a program reports (OSC 7577, `Report.resume`) to
+    # come back as session *id* under rule *name*: the rule's words, *id*
+    # for each matcher. Nil when no such rule reports (`detect` rules
+    # don't), or *id* doesn't fit a matcher.
+    #
+    # ```
+    # rules = TermUtil::Terminal::ResumeRules.builtin
+    # rules.command("codex", "015d1c2a-1111-2222-3333-444455556666")
+    # # => ["codex", "resume", "015d1c2a-1111-2222-3333-444455556666"]
+    # ```
+    def command(name : String, id : String) : Array(String)?
+      rule = @rules[name]? || return
+      return if rule.detect
+      rule.command.map do |word|
+        case word
+        in String        then word
+        in Array(String) then word.first? || return
+        in Match         then match?(word, id, nil, false) ? id : return
+        end
+      end
+    end
+
     # Checks the program of *record*: its report must match a rule, it must
     # have been started from the shell (or be the terminal's first
     # process, `ProgramResume#first`), in an allowed directory, with flags

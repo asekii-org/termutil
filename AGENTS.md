@@ -58,6 +58,14 @@ The full API is in `README.md` ("API reference").
   root every record is `Root`; a record with `tried` is `AlreadyTried`.
 - `ResumeRules.builtin` covers claude, codex, copilot, crush, gemini,
   opencode and pi. Run `verdict.argv`, never the reported argv.
+  `#command(name, id)` rebuilds a rule's command for a session id.
+- `TermUtil::Report` (`src/termutil/report.cr`, requirable alone as
+  `termutil/report`) writes the reports: `.status`/`.clear_status` (OSC
+  7501, raises `ArgumentError` on what the parser would drop; it shares
+  `Report.id?`/`.name?` with `ProgramStatus`), `.resume`/`.clear_resume`
+  (OSC 7577 signed with `.token`, `OSC7577_TOKEN`). `ProgramStatus`
+  lives in `terminal/program_status_record.cr` so the reporter needs no
+  terminal.
 
 ## File transfer
 

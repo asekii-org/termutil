@@ -179,6 +179,16 @@ OSC 7501 (``key=value`` pairs joined by ``:``). Each record is a
    # => TermUtil::Terminal::ProgramStatus::Kind::Question
    term.program_app("build/test")  # => "make"
 
+``TermUtil::Report.status(state, kind:, progress:, app:, id:, title:,
+message:)`` writes such a record (``require "termutil/report"``) and
+raises ``ArgumentError`` on a value the terminal would refuse;
+``Report.clear_status(id)`` removes one:
+
+.. code-block:: crystal
+
+   STDOUT << TermUtil::Report.status(:blocked, kind: :question, app: "codex")
+   # writes "\e]7501;state=blocked:kind=question:app=codex\e\\"
+
 - ``Terminal#program_statuses`` lists the records, least recently
   updated first; ``#program_status(id = "")`` reads one.
 - ``#program_app(id)`` is the record's own ``app``, else its nearest

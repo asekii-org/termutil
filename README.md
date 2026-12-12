@@ -780,6 +780,21 @@ Drag and drop (terminal/dnd.cr)
                              from what it pre-sent or by asking it, and calls
                              *block* with it, nil when it fails
 
+Reporting (report.cr; `require "termutil/report"` alone suffices)
+  module Report: the sequences a program writes to report itself
+    .token : String?         OSC7577_TOKEN
+    .status(state : State, *, kind : Kind? = nil, progress : Int32? = nil,
+      app : String? = nil, id : String = "", title : String? = nil,
+      message : String? = nil) : String
+                             OSC 7501; raises ArgumentError on what the
+                             terminal would refuse
+    .clear_status(id : String = "") : String
+    .resume(argv : Array(String), token : String, *, pid : Int32 = Process.pid,
+      cwd : String? = nil, time : Time = Time.utc) : String
+                             OSC 7577, signed; *pid* the program resumed
+    .clear_resume(token : String, *, pid : Int32 = Process.pid,
+      time : Time = Time.utc) : String
+
 Program status (terminal/program_status.cr)
   record ProgramStatus(id : String, state : State, kind : Kind? = nil,
     progress : Int32? = nil, app : String? = nil, title : String? = nil,
@@ -856,6 +871,10 @@ Resume rules (terminal/resume_rules.cr)
     wrappers : Set(String)
     #<<(rule : Rule) : self  replaces a rule of the same name
     #size : Int32, #[]?(name : String) : Rule?
+    #command(name : String, id : String) : Array(String)?
+                             the command rule *name* rebuilds for session
+                             *id*; nil when it detects, is unknown or
+                             rejects *id*
     #check(record : ProgramResume) : ResumeVerdict
                              the report matches a rule, started from the
                              shell (or the terminal's first process), in an
