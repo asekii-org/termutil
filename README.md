@@ -510,8 +510,8 @@ Input (terminal/input.cr, terminal/keyboard.cr, terminal/mouse.cr)
                              down positive); *pixel* as for `#mouse`; whether
                              a report went out
 
-Selection, search and capture (terminal/selection.cr, terminal/search.cr,
-terminal/capture.cr)
+Selection, search, copy mode and capture (terminal/selection.cr,
+terminal/search.cr, terminal/copy_mode.cr, terminal/capture.cr)
   enum SelectionKind: how a selection grows from where it started: Chars
     (character by character), Words (whole words), Lines (whole lines, wrapped
     lines as one), Block (a rectangle of columns).
@@ -538,6 +538,34 @@ terminal/capture.cr)
                              moves to the next match up (*backward*) or down;
                              whether there was one
   #clear_search : Nil        ends the search
+  enum CopyMotion: where `#copy_move` moves copy mode's cursor: Left, Right,
+    Up, Down; WordNext, WordPrevious, WordEnd (vi w, b, e, across rows, a
+    row that did not wrap ending a word); LineStart, LineText, LineEnd (vi
+    0, ^, $); ViewTop, ViewMiddle, ViewBottom (vi H, M, L); HalfPageUp,
+    HalfPageDown, PageUp, PageDown (scrolling with it); Top (the history's
+    first row), Bottom (the last row with text); PreviousPrompt, NextPrompt
+    (OSC 133 A rows)
+  #copy_start : Nil          starts copy mode: a cursor over the history and
+                             screen, at the terminal's cursor while the view
+                             is at the bottom, else at the start of the
+                             view's last row
+  #copy_stop : Nil           ends copy mode; the selection stays
+  #copy_mode? : Bool         whether copy mode is on; it goes off when the
+                             shown screen changes (the alternate screen)
+  #copy_cursor : {Int32, Int32}?
+                             its cursor's column and row of the view (outside
+                             `0...rows` when out of view), nil when off
+  #copy_move(motion : CopyMotion, count : Int32 = 1) : Nil
+                             moves the cursor *count* times, scrolls the view
+                             to show it and moves the selection's end with it
+  #copy_select(kind : SelectionKind = SelectionKind::Chars) : Nil
+                             starts a selection of *kind* at the cursor; the
+                             same kind again drops it, another changes its
+                             kind
+  #copy_find(backward : Bool = true) : Bool
+                             moves the cursor to the next match of `#search`
+                             above (*backward*) or below it; whether there
+                             was one
   enum CaptureFormat: the formats `#capture` writes. Text (one line per
     logical line, wrapped rows joined, trailing blanks dropped), Html (a
     `<pre>` element, colors and attributes as inline styles, hyperlinks as
