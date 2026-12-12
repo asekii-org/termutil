@@ -558,6 +558,10 @@ terminal/search.cr, terminal/copy_mode.cr, terminal/capture.cr)
   #copy_move(motion : CopyMotion, count : Int32 = 1) : Nil
                              moves the cursor *count* times, scrolls the view
                              to show it and moves the selection's end with it
+  #copy_point(col : Int32, row : Int32) : Nil
+                             moves the cursor to a cell of the view (rows
+                             outside it scroll toward them) and the
+                             selection's end with it, as a pointer does
   #copy_select(kind : SelectionKind = SelectionKind::Chars) : Nil
                              starts a selection of *kind* at the cursor; the
                              same kind again drops it, another changes its

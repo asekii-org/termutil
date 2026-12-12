@@ -114,6 +114,25 @@ describe TermUtil::Terminal do
       t.selection?.should be_false
     end
 
+    it "moves to a pointed cell, scrolling and extending the selection" do
+      t = term(10, 2)
+      t.feed("one\r\ntwo\r\nthree\r\nfour")
+      t.copy_point(1, 0)
+      t.copy_cursor.should be_nil
+      t.copy_start
+      t.copy_point(1, 0)
+      t.copy_cursor.should eq({1, 0})
+      t.copy_select
+      t.copy_point(2, 1)
+      t.selected_text.should eq "hree\nfou"
+      t.copy_point(0, -1)
+      t.copy_cursor.should eq({0, 0})
+      t.view_offset.should eq 1
+      t.selected_text.should eq "two\nth"
+      t.copy_point(99, 99)
+      t.copy_cursor.should eq({9, 1})
+    end
+
     it "finds search matches from the cursor" do
       t = term(10, 4)
       t.feed("foo 1\r\nbar\r\nfoo 2\r\nbaz")

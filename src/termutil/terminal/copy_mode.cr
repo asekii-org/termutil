@@ -134,6 +134,15 @@ class TermUtil::Terminal
     copy_place(list, pin, i, c)
   end
 
+  # Moves copy mode's cursor to column *col* of the view's row *row* (a
+  # row outside `0...rows` scrolls the view toward it) and moves the
+  # selection's end with it, as a pointer does. Does nothing outside copy
+  # mode.
+  def copy_point(col : Int32, row : Int32) : Nil
+    return unless copy_mode? && (pin = @copy) && (list = @copy_list)
+    copy_place(list, pin, (view_top + row).clamp(list.first_shown, list.total - 1), col)
+  end
+
   # Starts a selection of *kind* at copy mode's cursor; with a selection
   # of that kind already, drops it; with one of another kind, makes it
   # that kind. Does nothing outside copy mode.
