@@ -19,18 +19,38 @@ describe T::PageList do
     pin.ref[0].rune.should eq 'x'.ord
   end
 
-  it "compresses old pages and reads them back" do
+  it "compresses old pages when told and reads them back" do
     list = T::PageList.new(10, 2, 10_000)
     first = list[0]
     first.page.write(first.row, 3, T::Packed.new('q'.ord.to_u32, 0_u16))
     (T::Page.capacity_for(10) * 5).times { list.scroll_up(T::Packed::EMPTY) }
+    first.page.frozen?.should be_false
+    list.compact
     first.page.frozen?.should be_true
+    list.tail.frozen?.should be_false
     first[3].rune.should eq 'q'.ord
+  end
+
+  it "leaves 128 old pages uncompressed while output comes, then the oldest compress" do
+    list = T::PageList.new(10, 2, 1_000_000)
+    rows = T::Page.capacity_for(10)
+    (rows * 132).times { list.scroll_up(T::Packed::EMPTY) }
+    pages = [] of T::Page
+    page = list.head
+    while page
+      pages << page
+      page = page.next
+    end
+    pages.count(&.frozen?).should be > 0
+    pages.count { |p| !p.frozen? }.should be <= 128 + 3
+    pages.first.frozen?.should be_true
+    pages.last(128).none?(&.frozen?).should be_true
   end
 
   it "compresses pages read from the history again" do
     list = T::PageList.new(10, 2, 10_000)
     (T::Page.capacity_for(10) * 12).times { list.scroll_up(T::Packed::EMPTY) }
+    list.compact
     pages = [] of T::Page
     page = list.head
     while page
@@ -40,6 +60,14 @@ describe T::PageList do
     pages.each { |p| p[0, 0] }
     pages.count { |p| !p.frozen? }.should be <= 4 + 3
     pages.first.frozen?.should be_true
+  end
+
+  it "compacts a terminal's history and still reads it" do
+    t = T.new(10, 2, T::Options.new(history: 100_000))
+    t.feed((1..20_000).map { |i| "l#{i}\r\n" }.join)
+    t.compact
+    t.text_range({0, -t.history_size}, {9, -t.history_size}).should eq "l1"
+    t.text_range({0, -1}, {9, -1}).should eq "l19999"
   end
 
   it "keeps the pages of a tall screen decompressed" do

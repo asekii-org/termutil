@@ -209,6 +209,13 @@ module TermUtil
       history_size + rows
     end
 
+    # Compresses the history now. Output keeps up to 16 MiB of history
+    # uncompressed, so a flood spends no time on rows it soon drops; call
+    # this once output pauses.
+    def compact : Nil
+      @pages.each(&.list.compact)
+    end
+
     # Resets the terminal as RIS (`ESC c`) does, or with *hard* false as
     # DECSTR (`CSI ! p`).
     def reset(hard : Bool = true) : Nil

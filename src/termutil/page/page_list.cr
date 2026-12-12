@@ -45,6 +45,9 @@ module TermUtil
     class PageList
       # Pages near the end that stay uncompressed.
       private WARM = 3
+      # Older pages that may stay uncompressed until `#compact`: 16 MiB of
+      # cells.
+      private LOOSE = 128
 
       getter cols : Int32
       getter rows : Int32
@@ -356,15 +359,28 @@ module TermUtil
         Ref.new(@tail, r)
       end
 
+      # Compresses every page older than both the last `WARM` and the
+      # screen's, which output leaves uncompressed up to `LOOSE` of them.
+      def compact : Nil
+        cool(0)
+      end
+
       # Compresses the pages older than both the last `WARM` and the
-      # screen's.
-      private def cool : Nil
+      # screen's, except the *loose* newest of them. Output that floods a
+      # history no larger than `LOOSE` pages so compresses none of the
+      # pages it soon drops again; `#compact` compresses them later.
+      private def cool(loose : Int32 = LOOSE) : Nil
         top = @active.first?.try(&.page)
         page = @tail
         n = 0
         on_screen = !top.nil?
         while page && (n < WARM || on_screen)
           on_screen = false if page.same?(top)
+          page = page.prev
+          n += 1
+        end
+        n = 0
+        while page && n < loose && !page.frozen?
           page = page.prev
           n += 1
         end

@@ -32,6 +32,9 @@ The full API is in `README.md` ("API reference").
   recreates screen, history and cursor (`state: true`, `images: true` add
   modes and images).
 - `#reset` is RIS, `#reset(hard: false)` DECSTR.
+- History compresses lazily: output leaves up to 16 MiB of it
+  uncompressed (a flood spends no time on rows it soon drops);
+  `#compact` compresses it all. Call it once output pauses.
 
 ## PTY
 

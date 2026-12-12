@@ -316,6 +316,9 @@ Terminal (terminal/terminal.cr, terminal/options.cr, terminal/capabilities.cr)
                              (negative: back toward the bottom)
     #view_offset : Int32, #scroll_to_bottom : Nil
     #line_count : Int32      rows of history and of the main area
+    #compact : Nil           compresses the history now; output keeps up to
+                             16 MiB of it uncompressed, so call this once
+                             output pauses
     #reset(hard : Bool = true) : Nil
                              RIS (`ESC c`); *hard* false: DECSTR (`CSI ! p`)
   record Options(history : Int32 = 10_000, reflow : Bool = true, ambiguous :
