@@ -93,25 +93,60 @@ describe T::ResumeRules do
   end
 end
 
+# Makes an executable `codex` in a new directory under *dir* and returns
+# that directory.
+private def fake_codex(dir : String) : String
+  bin = File.join(dir, "bin")
+  Dir.mkdir_p(bin)
+  File.write(File.join(bin, "codex"), "#!/bin/sh\n")
+  File.chmod(File.join(bin, "codex"), 0o755)
+  bin
+end
+
 describe TermUtil::Terminal do
   it "trusts nothing until rules are set, as root, or twice" do
     t = term(resume: true)
-    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", parent: "bash")
+    dir = File.tempname("resume")
+    bin = fake_codex(dir)
+    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", parent: "bash", path: bin)
     t.resume_verdict(rec).reason.should eq T::UntrustedReason::ConfigIncomplete
     t.resume_rules = R.builtin
     expected = LibC.getuid == 0 ? T::UntrustedReason::Root : nil
     t.resume_verdict(rec).reason.should eq expected
     t.resume_verdict(rec.copy_with(tried: true)).reason.should eq T::UntrustedReason::AlreadyTried
+  ensure
+    FileUtils.rm_rf(dir) if dir
   end
 
   it "takes the terminal as the parent of its first process" do
     t = term(resume: true)
     t.resume_rules = R.builtin
-    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", launch: ["codex"], parent: "asekii")
+    dir = File.tempname("resume")
+    bin = fake_codex(dir)
+    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", launch: ["codex"], parent: "asekii", path: bin)
     t.resume_verdict(rec).reason.should eq T::UntrustedReason::Wrapped
     first = rec.copy_with(first: true)
     expected = LibC.getuid == 0 ? T::UntrustedReason::Root : nil
     t.resume_verdict(first).reason.should eq expected
-    t.resume_verdict(first).argv.should eq(expected ? nil : ["codex", "resume", UUID])
+    t.resume_verdict(first).argv.should eq(expected ? nil : ["#{bin}/codex", "resume", UUID])
+  ensure
+    FileUtils.rm_rf(dir) if dir
+  end
+
+  it "runs the reported executable, or the name found in the program's PATH, never a bare name" do
+    next if LibC.getuid == 0
+    t = term(resume: true)
+    t.resume_rules = R.builtin
+    dir = File.tempname("resume")
+    bin = fake_codex(dir)
+    rec = T::ProgramResume.new(1, 0_i64, ["codex", "resume", UUID], "/tmp", parent: "bash", path: "rel:#{bin}")
+    t.resume_verdict(rec).argv.should eq ["#{bin}/codex", "resume", UUID]
+    t.resume_verdict(rec.copy_with(argv: ["#{bin}/codex", "resume", UUID], path: nil)).argv.not_nil!.first.should eq "#{bin}/codex"
+    t.resume_verdict(rec.copy_with(argv: ["#{dir}/codex", "resume", UUID])).reason.should eq T::UntrustedReason::ProgramNotFound
+    t.resume_verdict(rec.copy_with(path: "/nonexistent")).reason.should eq T::UntrustedReason::ProgramNotFound
+    t.resume_verdict(rec.copy_with(cwd: bin)).reason.should eq T::UntrustedReason::ProgramInDir
+    t.resume_verdict(rec.copy_with(cwd: "#{dir}/gone")).reason.should eq T::UntrustedReason::DirMissing
+  ensure
+    FileUtils.rm_rf(dir) if dir
   end
 end

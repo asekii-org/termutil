@@ -249,6 +249,43 @@ describe "OSC 7577 program resume" do
     t.program_resumes.first.first.should be_true
   end
 
+  it "keeps the owner's PATH" do
+    t = term(resume: true)
+    resume(t, "pid=#{Process.pid}:time=#{now}:argv=#{b64("vi")}")
+    t.program_resumes.first.path.should eq ENV["PATH"]?
+  end
+
+  it "picks the record of the owner that started the others, else the newest" do
+    t = term(resume: true)
+    t.program_resume.should be_nil
+    child = Process.new("sleep", ["10"])
+    resume(t, "pid=#{Process.pid}:time=#{now - 2}:argv=#{b64("outer")}")
+    resume(t, "pid=#{child.pid}:time=#{now}:argv=#{b64("inner")}")
+    t.program_resume.not_nil!.argv.should eq ["outer"]
+    resume(t, "pid=#{Process.pid}:time=#{now}:clear=1")
+    t.program_resume.not_nil!.argv.should eq ["inner"]
+  ensure
+    child.try &.terminate
+    child.try &.wait
+  end
+
+  it "rejects owners on another controlling terminal than the leader's" do
+    t = term(resume: true)
+    t.resume_leader = Process.pid.to_i32
+    child = Process.new("setsid", ["sleep", "10"])
+    sleep 50.milliseconds
+    resume(t, "pid=#{child.pid}:time=#{now}:argv=#{b64("sleep")}")
+    own = File.read("/proc/self/stat").split(") ")[1].split(' ')[4]
+    if own == "0"
+      t.program_resumes.size.should eq 1
+    else
+      t.program_resumes.should be_empty
+    end
+  ensure
+    child.try &.terminate
+    child.try &.wait
+  end
+
   it "keeps the record of an owner that exited within the grace" do
     t = term(resume: true)
     t.resume_grace = 1.hour

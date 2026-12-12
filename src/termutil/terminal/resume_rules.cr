@@ -29,6 +29,13 @@ class TermUtil::Terminal
     Root
     # The user's shell is not one a resume can type its command at.
     UnsupportedShell
+    # The directory the program reported is gone.
+    DirMissing
+    # No executable file runs the program: the reported path, or the name
+    # looked up in the program's `PATH`.
+    ProgramNotFound
+    # The program's executable lies in the directory it ran in.
+    ProgramInDir
   end
 
   # The outcome of checking a program against `ResumeRules`: the command

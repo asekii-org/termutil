@@ -16,9 +16,12 @@ module TermUtil
     # true once the record was used to start the program again. *start* is
     # the owner's start time (`/proc/<pid>/stat`, clock ticks since boot;
     # 0 without `/proc`): a later process with the same pid has another.
+    # *path* is the owner's original `PATH`, which a bare program name is
+    # looked up in; nil when unknown.
     record ProgramResume, pid : Int32, time : Int64, argv : Array(String), cwd : String? = nil,
       owner_dir : String? = nil, first : Bool = false, start : UInt64? = nil,
-      launch : Array(String)? = nil, parent : String? = nil, tried : Bool = false do
+      launch : Array(String)? = nil, parent : String? = nil, tried : Bool = false,
+      path : String? = nil do
       # Returns the directory to resume in: *cwd*, else *owner_dir*.
       def directory : String?
         cwd || owner_dir
@@ -90,12 +93,31 @@ class TermUtil::Terminal
     @resumes.values
   end
 
+  # Returns the record to start the terminal's program again from, nil
+  # for none: of several, the newest of those whose owner no other
+  # record's owner started.
+  def program_resume : ProgramResume?
+    records = program_resumes
+    return records.first? if records.size < 2
+    pids = records.map(&.pid).to_set
+    records.reject { |r| started_by?(r.pid, pids) }.max_by?(&.time) || records.max_by(&.time)
+  end
+
   # Returns whether *record* may start its program again, and the command
   # to run, rebuilt from `#resume_rules`.
+  #
+  # The command's program is an absolute path: the one the program
+  # reported, else its name looked up in the record's `PATH` (else this
+  # process's). It is refused as `UntrustedReason::ProgramNotFound` when
+  # no executable file is there, and as `UntrustedReason::ProgramInDir`
+  # when it lies in the record's directory.
   def resume_verdict(record : ProgramResume) : ResumeVerdict
     refused = resume_refused(record.tried)
     return refused if refused
-    @resume_rules.not_nil!.check(record)
+    verdict = @resume_rules.not_nil!.check(record)
+    return verdict unless verdict.trusted?
+    return ResumeVerdict.new(nil, verdict.rule, UntrustedReason::DirMissing) unless record.resumable?
+    resolve_program(verdict, record)
   end
 
   # Returns whether the foreground command line *argv*, run in *dir*,
@@ -104,6 +126,67 @@ class TermUtil::Terminal
     refused = resume_refused(false)
     return refused if refused
     @resume_rules.not_nil!.detect(argv, dir)
+  end
+
+  # Returns *verdict* with its program replaced by the executable that
+  # runs it, or refused.
+  private def resolve_program(verdict : ResumeVerdict, record : ProgramResume) : ResumeVerdict
+    argv = verdict.argv.not_nil!
+    name = argv.first
+    reported = record.argv.first
+    exe = if name.starts_with?('/')
+            name if executable_file?(name)
+          elsif reported.starts_with?('/') && program_file?(reported, name)
+            reported if executable_file?(reported)
+          else
+            look_up(name, record.path || ENV["PATH"]?)
+          end
+    return ResumeVerdict.new(nil, verdict.rule, UntrustedReason::ProgramNotFound) unless exe
+    if (dir = record.directory) && in_dir?(exe, dir)
+      return ResumeVerdict.new(nil, verdict.rule, UntrustedReason::ProgramInDir)
+    end
+    ResumeVerdict.new([exe] + argv[1..], verdict.rule)
+  end
+
+  # Returns whether the file *path* is the program *name*, with or
+  # without an extension.
+  private def program_file?(path : String, name : String) : Bool
+    base = File.basename(path)
+    base == name || File.basename(base, File.extname(base)) == name
+  end
+
+  # Returns the first executable *name* in the absolute directories of
+  # *path*, nil for none.
+  private def look_up(name : String, path : String?) : String?
+    return if name.includes?('/')
+    path.try &.split(':').each do |dir|
+      next unless dir.starts_with?('/')
+      file = File.join(dir, name)
+      return file if executable_file?(file)
+    end
+    nil
+  end
+
+  private def executable_file?(path : String) : Bool
+    File.file?(path) && File::Info.executable?(path)
+  end
+
+  # Returns whether the executable *exe* lies directly in *dir*, a
+  # directory a program could have planted it in.
+  private def in_dir?(exe : String, dir : String) : Bool
+    real = File.realpath(dir) rescue dir
+    {exe, (File.realpath(exe) rescue exe)}.any? { |e| File.dirname(e).in?(dir, real) }
+  end
+
+  # Returns whether a process in *pids* is an ancestor of *pid*.
+  private def started_by?(pid : Int32, pids : Set(Int32)) : Bool
+    up = pid
+    64.times do
+      up = proc_stat(up).try(&.[0]) || return false
+      return false if up <= 1
+      return true if pids.includes?(up)
+    end
+    false
   end
 
   private def resume_refused(tried : Bool) : ResumeVerdict?
@@ -177,9 +260,9 @@ class TermUtil::Terminal
       return unless cwd.starts_with?('/')
     end
     start = resume_owner?(pid) || return
-    parent = proc_stat(pid).try { |(ppid, _)| File.read("/proc/#{ppid}/comm").chomp rescue nil }
+    parent = proc_stat(pid).try { |(ppid, _, _)| File.read("/proc/#{ppid}/comm").chomp rescue nil }
     ProgramResume.new(pid, time, args, cwd, owner_dir(pid), pid == @resume_leader, start,
-      PTY.process_argv(pid), parent)
+      PTY.process_argv(pid), parent, path: owner_path(pid))
   end
 
   private def positive?(value : String) : Bool
@@ -187,13 +270,14 @@ class TermUtil::Terminal
   end
 
   # Returns the start time of *pid* when it runs as this user in the tree
-  # of `#resume_leader`, 0 when processes cannot be looked up; nil when the
-  # report must be rejected.
+  # of `#resume_leader`, on the leader's controlling terminal; 0 when
+  # processes cannot be looked up; nil when the report must be rejected.
   private def resume_owner?(pid : Int32) : UInt64?
     return 0_u64 unless Dir.exists?("/proc/self")
-    ppid, start = proc_stat(pid) || return
+    _, start, tty = proc_stat(pid) || return
     return unless File.info("/proc/#{pid}").owner_id == LibC.getuid.to_s
     leader = @resume_leader || return start
+    return unless proc_stat(leader).try(&.[2]) == tty
     up = pid
     64.times do
       return start if up == leader
@@ -205,13 +289,25 @@ class TermUtil::Terminal
     nil
   end
 
-  # Returns the parent pid and start time of *pid* (`/proc/<pid>/stat`).
-  private def proc_stat(pid : Int32) : {Int32, UInt64}?
+  # Returns the parent pid, start time and controlling terminal of *pid*
+  # (`/proc/<pid>/stat`).
+  private def proc_stat(pid : Int32) : {Int32, UInt64, Int32}?
     stat = File.read("/proc/#{pid}/stat")
     fields = stat[(stat.rindex(')') || return) + 2..].split(' ')
     ppid = fields[1]?.try(&.to_i?) || return
+    tty = fields[4]?.try(&.to_i?) || return
     start = fields[19]?.try(&.to_u64?) || return
-    {ppid, start}
+    {ppid, start, tty}
+  rescue File::Error
+    nil
+  end
+
+  # Returns the `PATH` *pid* was started with.
+  private def owner_path(pid : Int32) : String?
+    File.read("/proc/#{pid}/environ").split('\0').each do |pair|
+      return pair[5..] if pair.starts_with?("PATH=")
+    end
+    nil
   rescue File::Error
     nil
   end
