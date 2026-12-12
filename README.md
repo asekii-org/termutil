@@ -814,12 +814,18 @@ Resume rules (terminal/resume_rules.cr)
       rules = TermUtil::Terminal::ResumeRules.builtin
       rules.check(record).argv
       # => ["claude", "--resume", "015d…", "--model", "opus"]
-    .new(rules : Enumerable(Rule) = [] of Rule)
+    .new(rules : Enumerable(Rule) = [] of Rule,
+        wrappers : Enumerable(String) = [] of String)
+                             wrappers: parent names trusted as a shell is
+    .process_name(argv : Array(String)) : String?
+                             the script an interpreter runs, else the
+                             program's base name (login `-` dropped)
     .builtin : ResumeRules   claude, codex, copilot, crush, gemini, opencode,
                              pi
     .builtin_rules : Array(Rule)
                              in name order
     rules : Hash(String, Rule)
+    wrappers : Set(String)
     #<<(rule : Rule) : self  replaces a rule of the same name
     #size : Int32, #[]?(name : String) : Rule?
     #check(record : ProgramResume) : ResumeVerdict

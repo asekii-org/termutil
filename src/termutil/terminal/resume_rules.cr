@@ -5,7 +5,8 @@ class TermUtil::Terminal
     NoRule
     # The rule names a different program than the one that reported.
     ProgramDiffers
-    # The program was started by something other than the shell.
+    # The program was started by something other than the shell, itself or
+    # one of `ResumeRules#wrappers`.
     Wrapped
     # The program was started with a flag the rule doesn't list, or refuses.
     FlagNotListed
@@ -179,10 +180,26 @@ class TermUtil::Terminal
     # Returns the rules, keyed by name.
     getter rules : Hash(String, Rule)
 
-    # Creates a rule set of *rules*.
-    def initialize(rules : Enumerable(Rule) = [] of Rule)
+    # Returns the names of programs trusted to start a rule's program, as
+    # a shell is: a wrapper (`bili claude`) that sets up its environment.
+    # The resumed program then starts from the shell, without the wrapper.
+    getter wrappers : Set(String)
+
+    # Creates a rule set of *rules*, trusting the parents named in
+    # *wrappers* as shells.
+    def initialize(rules : Enumerable(Rule) = [] of Rule, wrappers : Enumerable(String) = [] of String)
       @rules = {} of String => Rule
       rules.each { |r| @rules[r.name] = r }
+      @wrappers = wrappers.to_set
+    end
+
+    # Returns the name a process with command line *argv* goes by: the
+    # script an interpreter (`node`, `python3`, …) runs, else the program,
+    # without its directory or a login shell's `-`; nil for an empty one.
+    def self.process_name(argv : Array(String)) : String?
+      program = argv.first?.try(&.lchop('-')) || return
+      program = argv[1] if argv.size > 1 && INTERPRETERS.includes?(File.basename(program)) && !argv[1].starts_with?('-')
+      File.basename(program).presence
     end
 
     # Returns the built-in rules for claude, codex, copilot, crush, gemini,
@@ -385,10 +402,11 @@ class TermUtil::Terminal
       path.starts_with?(dir + "/")
     end
 
-    # Returns `Wrapped` when *parent* is neither a shell nor *program*.
+    # Returns `Wrapped` when *parent* is neither a shell, *program* nor
+    # one of `#wrappers`.
     private def wrapped(program : String, parent : String?) : UntrustedReason?
       return nil unless parent
-      return nil if SHELLS.includes?(parent) || parent == File.basename(program)
+      return nil if SHELLS.includes?(parent) || parent == File.basename(program) || @wrappers.includes?(parent)
       UntrustedReason::Wrapped
     end
 

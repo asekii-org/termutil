@@ -12,7 +12,8 @@ module TermUtil
     # report came. *first* is true when the owner was the first process on
     # the terminal; else the program ran from that process (a shell).
     # *launch* is the command line the owner was started with and *parent*
-    # the name of the process that started it, nil when unknown. *tried* is
+    # the name of the process that started it (`ResumeRules.process_name`
+    # of its command line, else its `comm`), nil when unknown. *tried* is
     # true once the record was used to start the program again. *start* is
     # the owner's start time (`/proc/<pid>/stat`, clock ticks since boot;
     # 0 without `/proc`): a later process with the same pid has another.
@@ -260,9 +261,17 @@ class TermUtil::Terminal
       return unless cwd.starts_with?('/')
     end
     start = resume_owner?(pid) || return
-    parent = proc_stat(pid).try { |(ppid, _, _)| File.read("/proc/#{ppid}/comm").chomp rescue nil }
+    parent = proc_stat(pid).try { |(ppid, _, _)| parent_name(ppid) }
     ProgramResume.new(pid, time, args, cwd, owner_dir(pid), pid == @resume_leader, start,
       PTY.process_argv(pid), parent, path: owner_path(pid))
+  end
+
+  # Returns the name *pid* goes by (`ResumeRules.process_name`), else its
+  # `comm`: node names its main thread `MainThread`, so a script it runs is
+  # known by its command line only.
+  private def parent_name(pid : Int32) : String?
+    PTY.process_argv(pid).try { |argv| ResumeRules.process_name(argv) } ||
+      (File.read("/proc/#{pid}/comm").chomp rescue nil)
   end
 
   private def positive?(value : String) : Bool

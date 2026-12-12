@@ -118,6 +118,22 @@ describe TermUtil::Terminal do
     FileUtils.rm_rf(dir) if dir
   end
 
+  it "trusts the wrappers it names as it trusts a shell" do
+    R.builtin.check(["claude", "--resume", UUID], ["claude"], "/tmp", "bili").reason.should eq T::UntrustedReason::Wrapped
+    rules = R.new(R.builtin_rules, wrappers: ["bili"])
+    rules.wrappers.should eq Set{"bili"}
+    rules.check(["claude", "--resume", UUID], ["claude"], "/tmp", "bili").trusted?.should be_true
+    rules.check(["claude", "--resume", UUID], ["claude"], "/tmp", "tmux").reason.should eq T::UntrustedReason::Wrapped
+  end
+
+  it "names a process by its program, or the script an interpreter runs" do
+    R.process_name(["node", "/run/user/1000/fnm/bin/bili", "claude"]).should eq "bili"
+    R.process_name(["/usr/bin/python3", "-m", "x"]).should eq "python3"
+    R.process_name(["-bash"]).should eq "bash"
+    R.process_name(["/bin/zsh", "-l"]).should eq "zsh"
+    R.process_name([] of String).should be_nil
+  end
+
   it "takes the terminal as the parent of its first process" do
     t = term(resume: true)
     t.resume_rules = R.builtin

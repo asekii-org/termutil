@@ -88,7 +88,13 @@ Untrusted reasons
 
 - ``NoRule``: no rule matches the reported command.
 - ``ProgramDiffers``: the program started is not the one the rule names.
-- ``Wrapped``: something other than the shell started the program.
+- ``Wrapped``: something other than the shell, the program itself or one
+  of ``ResumeRules#wrappers`` started the program. A record's ``parent``
+  is ``ResumeRules.process_name`` of the parent's command line (the
+  script a ``node`` or ``python3`` runs), else its ``comm``.
+  ``ResumeRules.new(rules, wrappers: ["bili"])`` trusts a wrapper that
+  only sets up the environment; the resumed program starts from the
+  shell without it.
 - ``FlagNotListed``, ``FlagValue``: the program was started with a flag
   the rule does not list or refuses, or with a wrong flag value.
 - ``WordExcepted``: the program was started for a subcommand the rule
