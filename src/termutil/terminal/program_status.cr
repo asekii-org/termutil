@@ -108,6 +108,13 @@ class TermUtil::Terminal
     nil
   end
 
+  # :nodoc:
+  # Takes over the program statuses of a terminal in an earlier process
+  # image, sending `Event::StatusChanged` for each.
+  def take_over_statuses(statuses : Array(ProgramStatus)) : Nil
+    statuses.each { |s| put_status(s) }
+  end
+
   private def put_status(status : ProgramStatus) : Nil
     @statuses.delete(status.id)
     @statuses[status.id] = status

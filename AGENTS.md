@@ -49,6 +49,16 @@ The full API is in `README.md` ("API reference").
 - `#foreground_pid`, `#foreground_argv`, `#foreground_cwd`,
   `PTY.process_argv(pid)`, `PTY.process_cwd(pid)` read `/proc`; nil when
   unknown.
+- Handing programs to the next process image (`exec`, :nodoc:):
+  `PTY#keep_across_exec(keep = true)` clears (or sets) `FD_CLOEXEC` on
+  the master and returns its fd; after `exec`, `PTY.adopt(fd, pid)`
+  takes the line over (the pid must be a child of the process, as it
+  stays after `exec`) and sets `FD_CLOEXEC` again.
+  `Terminal#take_over_resumes(token, records)` and
+  `Terminal#take_over_statuses(statuses)` give the new terminal the old
+  one's `resume_token`, records and program statuses (the latter emit
+  `Event::StatusChanged`); feed it the old `capture(:vt, true, true,
+  images: true)` first.
 
 ## Resume rules
 

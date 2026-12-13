@@ -85,6 +85,14 @@ class TermUtil::Terminal
     @resume_token ||= Random::Secure.urlsafe_base64(16)
   end
 
+  # :nodoc:
+  # Takes over the token and records of a terminal in an earlier process
+  # image whose programs this one adopted (`PTY.adopt`).
+  def take_over_resumes(token : String?, records : Array(ProgramResume)) : Nil
+    @resume_token = token if token
+    records.each { |r| @resumes[r.pid] = r }
+  end
+
   # Returns the resume records of owners still running.
   #
   # Read them before the terminal's processes are closed, as owners are

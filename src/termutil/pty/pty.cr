@@ -136,6 +136,31 @@ module TermUtil
       self
     end
 
+    # :nodoc:
+    # Returns a PTY for a line another process image opened: the master
+    # *fd* it kept across `exec` and its program *pid* (nil: gone), which
+    # must be a child of this process. Used to take programs over across
+    # an upgrade in place.
+    def self.adopt(fd : Int32, pid : Int32?) : PTY
+      LibC.fcntl(fd, LibC::F_SETFD, LibC::FD_CLOEXEC)
+      new(fd, pid)
+    end
+
+    def initialize
+    end
+
+    private def initialize(@fd : Int32, @pid : Int32?)
+    end
+
+    # :nodoc:
+    # Lets the line's descriptor survive `exec` (clears `FD_CLOEXEC`), or
+    # no longer without *keep*, and returns it, -1 when closed; the next
+    # process image takes it over with `.adopt`.
+    def keep_across_exec(keep : Bool = true) : Int32
+      LibC.fcntl(@fd, LibC::F_SETFD, keep ? 0 : LibC::FD_CLOEXEC) if @fd >= 0
+      @fd
+    end
+
     # Reads what the program wrote into *buf*; returns the bytes read, 0
     # once the line closed. Blocks: wait for the descriptor first.
     def read(buf : Bytes) : Int32

@@ -15,6 +15,38 @@ describe TermUtil::PTY do
     pty.close
   end
 
+  it "lets another PTY take over a line it keeps across exec" do
+    pty = TermUtil::PTY.new.spawn(["sh", "-c", "read line; echo got:$line; exit 4"])
+    fd = pty.keep_across_exec
+    (LibC.fcntl(fd, LibC::F_GETFD) & LibC::FD_CLOEXEC).should eq 0
+    pty.keep_across_exec(false)
+    (LibC.fcntl(fd, LibC::F_GETFD) & LibC::FD_CLOEXEC).should_not eq 0
+    pty.keep_across_exec
+    other = TermUtil::PTY.adopt(fd, pty.pid)
+    (LibC.fcntl(fd, LibC::F_GETFD) & LibC::FD_CLOEXEC).should_not eq 0
+    other.fd.should eq fd
+    other.write("abc\r".to_slice)
+    t = term(40, 5)
+    buf = Bytes.new(1024)
+    while (n = other.read(buf)) > 0
+      t.feed(buf[0, n])
+    end
+    other.wait.try(&.exit_code).should eq 4
+    (0...5).map { |y| t.row_text(y) }.should contain("got:abc")
+    other.close
+  end
+
+  it "takes over the resume token, records and statuses of an earlier terminal" do
+    t = TermUtil::Terminal.new(20, 5, TermUtil::Terminal::Options.new(resume: true))
+    record = TermUtil::Terminal::ProgramResume.new(Process.pid.to_i32, Time.utc.to_unix, ["vim", "a"])
+    t.take_over_resumes("tok", [record])
+    t.resume_token.should eq "tok"
+    t.program_resumes.map(&.argv).should eq [["vim", "a"]]
+    status = TermUtil::Terminal::ProgramStatus.new("", :working, progress: 40)
+    t.take_over_statuses([status])
+    t.program_status.try(&.progress).should eq 40
+  end
+
   it "passes input to the program" do
     pty = TermUtil::PTY.new.spawn(["sh", "-c", "read line; echo got:$line"])
     pty.write("abc\r".to_slice)
