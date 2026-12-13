@@ -32,6 +32,8 @@ module TermUtil
       Mark
 
       SIZE = DoubleWidth | DoubleTop | DoubleBottom
+      # The marks of the line starting on the row, which a reflow keeps.
+      MARKS = Prompt | Output | Failed | SecondaryPrompt | Mark
     end
 
     # :nodoc:

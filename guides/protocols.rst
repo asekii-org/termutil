@@ -440,6 +440,7 @@ Mouse, focus, paste and size
 ----------------------------
 
 - Tracking: X10 (9), buttons (1000), drag (1002), motion (1003).
+  Motion goes out once per cell, except in the SGR pixel form.
 - Encodings: X10 bytes, UTF-8 (1005), SGR (1006), urxvt (1015), SGR
   pixels (1016, the pointer leaving too) and kitty's detailed reports
   (5523).
@@ -577,7 +578,8 @@ Drag and drop, file transfer, tmux
   answers with ``Terminal#file_transfer_reply``. Otherwise it is
   ignored. ``Terminal::FileTransfer`` carries the commands out (both
   directions, zlib, directories, symlinks and hard links; no rsync
-  deltas) and asks the host to allow each transfer.
+  deltas) and asks the host to allow each transfer. Replies write base64
+  without padding, as kitty does: ``kitten transfer`` rejects ``=``.
 - ``DCS 1000 p`` starts tmux control mode (``tmux -CC``); see the events
   guide.
 

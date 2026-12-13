@@ -133,7 +133,8 @@ With the marks in place:
 - ``Terminal#scroll_to_prompt(delta)`` moves the view to an earlier
   (negative) or later prompt and returns false when there is none.
 - ``Terminal#last_command_output`` is the output of the last finished
-  command.
+  command, up to its OSC 133 D: what other programs print after that is
+  left out. A reflow keeps the marks.
 - ``Terminal#click_prompt(col, row)`` sends a click at or below the
   prompt to the shell as a mouse press, when the prompt asked for it
   with ``click_events=1`` or ``2``; it returns false otherwise.

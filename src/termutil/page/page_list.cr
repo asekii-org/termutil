@@ -282,7 +282,9 @@ module TermUtil
           if reflow
             line.clear
             first = ref
+            marks = RowFlags::None
             loop do
+              marks |= ref.flags & RowFlags::MARKS
               wrapped = ref.flags.wrapped?
               n = @cols
               # A wide cell that went on to the next row left a spacer.
@@ -301,7 +303,7 @@ module TermUtil
               end
               line.delete_at(keep..) if keep < line.size
             end
-            writer.line(first.flags) do
+            writer.line(first.flags | marks) do
               line.each { |(r, c)| writer.put(r, c, @pins, moves) }
             end
             last_pins(ref, moves, writer)
@@ -425,15 +427,17 @@ module TermUtil
         @row = -1
         @col = 0
         @flags = RowFlags::None
+        @marks = RowFlags::None
 
         def initialize(@cols : Int32, @pool : CellPool)
           @head = @tail = Page.new(@cols, pool: @pool)
         end
 
-        # Starts a logical line with the size flags of *flags*, yields to
-        # fill it and ends it.
+        # Starts a logical line with the size flags of *flags*, and its
+        # marks on the first row, yields to fill it and ends it.
         def line(flags : RowFlags, &) : Nil
           @flags = flags & RowFlags::SIZE
+          @marks = flags & RowFlags::MARKS
           new_row(false)
           yield
         end
@@ -447,7 +451,7 @@ module TermUtil
           end
           @row = @tail.add_row
           flags = @flags | RowFlags::Dirty
-          flags |= RowFlags::Continued if continued
+          flags |= continued ? RowFlags::Continued : @marks
           @tail.set_flags(@row, flags)
           @total += 1
           @col = 0

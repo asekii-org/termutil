@@ -33,6 +33,9 @@ class TermUtil::Terminal
   @mouse_press = {0, Time.instant, 0, 0, 0}
   @mouse_counts = StaticArray(Int32, 5).new(1)
   @scroll_rest = {0.0, 0.0}
+  # the cell of the last report in the cell forms: motion within it is
+  # not reported again, as xterm does
+  @mouse_cell : {Int32, Int32}? = nil
 
   # Returns whether the program asked for Shift with its mouse reports
   # (XTSHIFTESCAPE 1). Off (0, the default), the host keeps Shift and the
@@ -58,7 +61,8 @@ class TermUtil::Terminal
   #
   # `MouseAction::Leave` goes out in the SGR pixel and detailed forms only;
   # the detailed form reports `MouseAction::Enter` on its own before the
-  # first event.
+  # first event. Motion within the cell of the last report goes out only
+  # in those two forms.
   def mouse(action : MouseAction, button : Int32, col : Int32, row : Int32, mods : Mods = Mods::None,
             held : Bool = false, pixel : {Int32, Int32}? = nil) : Bool
     return false unless mouse_tracking?
@@ -77,7 +81,9 @@ class TermUtil::Terminal
       return false if x10
     in .motion?
       return false unless @modes[Mode::MouseMotion] || (@modes[Mode::MouseDrag] && held)
+      return false if @mouse_cell == {col, row} && !@modes[Mode::MouseSgrPixels]
     end
+    @mouse_cell = {col, row}
     code = case button
            when 1..3 then button - 1
            when 4, 5 then 128 + button - 4
@@ -245,5 +251,6 @@ class TermUtil::Terminal
     @mouse_leave = false
     @mouse_press = {0, Time.instant, 0, 0, 0}
     @scroll_rest = {0.0, 0.0}
+    @mouse_cell = nil
   end
 end

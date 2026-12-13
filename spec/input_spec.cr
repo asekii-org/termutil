@@ -104,4 +104,18 @@ describe TermUtil::Terminal do
     t.mouse_scroll(0, 0, 0.0, -1.0)
     String.new(t.take_output).should eq "\e[M@!!\e[M`!!"
   end
+
+  it "reports motion only when the pointer reaches another cell" do
+    t = term
+    t.feed("\e[?1002h\e[?1006h")
+    t.mouse(TermUtil::Terminal::MouseAction::Press, 1, 2, 3)
+    t.mouse(TermUtil::Terminal::MouseAction::Motion, 1, 2, 3, held: true).should be_false
+    t.mouse(TermUtil::Terminal::MouseAction::Motion, 1, 3, 3, held: true).should be_true
+    t.mouse(TermUtil::Terminal::MouseAction::Motion, 1, 3, 3, held: true).should be_false
+    t.mouse(TermUtil::Terminal::MouseAction::Release, 1, 3, 3)
+    String.new(t.take_output).should eq "\e[<0;3;4M\e[<32;4;4M\e[<0;4;4m"
+    t.feed("\e[?1016h")
+    t.mouse(TermUtil::Terminal::MouseAction::Press, 1, 3, 3, pixel: {30, 60})
+    t.mouse(TermUtil::Terminal::MouseAction::Motion, 1, 3, 3, held: true, pixel: {31, 60}).should be_true
+  end
 end

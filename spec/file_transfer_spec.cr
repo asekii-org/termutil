@@ -47,6 +47,10 @@ describe TermUtil::Terminal::FileTransfer do
     c.action.file?.should be_true
     {c.id, c.file_id, c.name, c.mtime, c.permissions, String.new(c.data)}.should eq({"a", "f", "x y", 5, 420, "hi"})
     FT::Command.parse(c.to_s).not_nil!.name.should eq "x y"
+    # unpadded, as kitty's kitten reads it, and read back without padding
+    c.to_s.should_not contain '='.to_s + ";"
+    c.to_s.should contain "n=eCB5;"
+    FT::Command.parse("ac=status;id=a;st=T0s").not_nil!.status.should eq "OK"
     FT::Command.parse("ac=nope;id=a").should be_nil
     FT::Command.parse("id=a").should be_nil
     FT::Command.parse("ac=send;id=a$b").not_nil!.id.should eq "ab"
@@ -220,6 +224,6 @@ describe TermUtil::Terminal::FileTransfer do
     t.each_event { |ev| h << ev.command if ev.is_a?(TermUtil::Terminal::Event::FileTransfer) }
     h.statuses.should eq ["OK"]
     t.file_transfer_reply(h.replies[0].to_s)
-    String.new(t.take_output).should eq "\e]5113;ac=status;id=t;st=#{b64("OK")}\e\\"
+    String.new(t.take_output).should eq "\e]5113;ac=status;id=t;st=#{b64("OK").rstrip('=')}\e\\"
   end
 end

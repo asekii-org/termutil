@@ -266,6 +266,7 @@ class TermUtil::Terminal
         end
       end
       @carry = false
+      output_end(ref)
       marks(ref)
       @terminal.write_placements(@io, @list, @index) if @images
       if after.nil?
@@ -311,6 +312,15 @@ class TermUtil::Terminal
       pen(ref.page.styles[ref[x].style], nil, false)
       @io << " \e7\e[X\e8"
       @pending = true
+    end
+
+    # Writes OSC 133 D where the last command's output ended, when that is
+    # on *ref*.
+    private def output_end(ref : Ref) : Nil
+      pin = @terminal.output_end(@list) || return
+      return unless pin.ref.same?(ref)
+      move(pin.col)
+      @io << "\e]133;D\e\\"
     end
 
     # Writes the OSC 133 marks of *ref*.

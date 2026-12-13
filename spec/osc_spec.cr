@@ -84,6 +84,42 @@ describe TermUtil::Terminal do
     t.view_ref(0).flags.failed?.should be_true
   end
 
+  it "copies the last command's output up to where the command finished" do
+    t = term(10, 6, history: 100)
+    t.feed("\e]133;A\a$ ls\r\n\e]133;C\aa\r\nb\r\n\e]133;D;0\alater\r\n")
+    t.last_command_output.should eq "a\nb"
+    t.feed("\e]133;A\a$ x\r\n\e]133;C\aab\e]133;D;0\acd\r\n")
+    t.last_command_output.should eq "ab"
+    t.feed("\e]133;A\a$ y\r\n\e]133;C\a\e]133;D;0\anothing\r\n")
+    t.last_command_output.should eq ""
+  end
+
+  it "keeps where the last command's output ended in a capture" do
+    t = term(10, 6, history: 100)
+    t.feed("\e]133;A\a$ ls\r\n\e]133;C\aa\r\nbc\e]133;D;0\ad\r\nlater\r\n")
+    copy = term(10, 6, history: 100)
+    copy.feed(t.capture(:vt, true, true))
+    copy.last_command_output.should eq "a\nbc"
+  end
+
+  it "keeps the marks of prompts, output and SetMark when the text reflows" do
+    t = term(20, 3, history: 100)
+    t.feed("\e]133;A\a$ a long command line\r\n\e]133;C\aout\r\n\e]1337;SetMark\amarked\r\n\e]133;D;1\a\e]133;A\a$ ")
+    t.feed("\r\n" * 4)
+    t.resize(8, 3)
+    t.last_command_output.should eq "out\nmarked"
+    t.scroll_to_prompt(-1).should be_true
+    t.view_ref(0).flags.prompt?.should be_true
+    t.scroll_to_prompt(-1).should be_true
+    t.view_ref(0).flags.failed?.should be_true
+    t.scroll_to_bottom
+    t.scroll_to_mark(-1).should be_true
+    t.view_ref(0).flags.mark?.should be_true
+    t.resize(30, 3)
+    t.scroll_to_prompt(-1).should be_true
+    t.view_ref(0).flags.prompt?.should be_true
+  end
+
   it "draws scaled text (OSC 66)" do
     t = term(10, 4)
     t.feed("a\e]66;s=2;hi\ab")

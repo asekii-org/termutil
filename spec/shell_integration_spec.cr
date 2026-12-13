@@ -93,7 +93,7 @@ describe TermUtil::Terminal do
       end
       kinds.should contain "Prompt"
       codes.should eq [2]
-      t.last_command_output.should eq "out\n"
+      t.last_command_output.should eq "out"
     end
 
     it "reports the command line with its escapes undone (E)" do

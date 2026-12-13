@@ -503,7 +503,9 @@ Input (terminal/input.cr, terminal/keyboard.cr, terminal/mouse.cr)
                              whether a report went out. `Leave` goes out in
                              the SGR pixel and detailed forms only; the
                              detailed form reports `Enter` on its own before
-                             the first event
+                             the first event; motion within the cell of the
+                             last report goes out only in the SGR pixel and
+                             detailed forms
   #mouse_scroll(col : Int32, row : Int32, dx : Float64, dy : Float64, mods :
       Mods = Mods::None, pixel : {Int32, Int32}? = nil) : Bool
                              scrolling by *dx* columns, *dy* rows (right and
@@ -636,8 +638,9 @@ terminal/pointer.cr, terminal/multi_cursor.cr, terminal/smooth_scroll.cr)
                              the same for the rows OSC 1337 SetMark marked
   #last_command_output : String?
                              the text the last command printed: from the last
-                             row marked as output (OSC 133 C) up to the prompt
-                             after it or the cursor; nil without marks
+                             row marked as output (OSC 133 C) up to where it
+                             finished (OSC 133 D), the prompt after it or the
+                             cursor; nil without marks
   #visible(visible : Bool) : Nil
                              tells the terminal whether its window can be
                              seen; programs that set mode 2033 are told when
@@ -697,7 +700,8 @@ File transfer (terminal/file_transfer.cr)
     too). No delta (rsync) transfers: files arrive whole, and a delta
     request for a file read from here gets `EINVAL`. A program may read
     only the files listed for it; writes never go through a symlink the
-    same transfer made.
+    same transfer made. Its replies write base64 without padding, as kitty
+    does; kitty's `kitten transfer` rejects padded values.
       transfer = TermUtil::Terminal::FileTransfer.new { |r| term.file_transfer_reply(r) }
       transfer.on_request { |req| transfer.answer(req.id, ask(req.access)) }
       term.each_event do |ev|

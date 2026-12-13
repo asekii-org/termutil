@@ -374,16 +374,22 @@ module TermUtil
           fields << {"tt", "rsync"} if @rsync
           fields << {"id", @id} unless @id.empty?
           fields << {"fid", @file_id} unless @file_id.empty?
-          fields << {"pw", Base64.strict_encode(@bypass)} unless @bypass.empty?
+          fields << {"pw", unpadded(@bypass)} unless @bypass.empty?
           fields << {"q", @quiet.to_s} unless @quiet == 0
           fields << {"mod", @mtime.to_s} unless @mtime == -1
           fields << {"prm", @permissions.to_s} unless @permissions == -1
           fields << {"sz", @size.to_s} unless @size == -1
-          fields << {"n", Base64.strict_encode(@name)} unless @name.empty?
-          fields << {"st", Base64.strict_encode(@status)} unless @status.empty?
+          fields << {"n", unpadded(@name)} unless @name.empty?
+          fields << {"st", unpadded(@status)} unless @status.empty?
           fields << {"pr", @parent} unless @parent.empty?
-          fields << {"d", Base64.strict_encode(@data)} unless @data.empty?
+          fields << {"d", unpadded(@data)} unless @data.empty?
           fields.join(io, ';') { |(k, v), o| o << k << '=' << v }
+        end
+
+        # Standard base64 without the padding, as kitty and its kitten
+        # write and read it: the kitten rejects `=`.
+        private def unpadded(value : String | Bytes) : String
+          Base64.strict_encode(value).rstrip('=')
         end
 
         private def self.safe(value : String) : String

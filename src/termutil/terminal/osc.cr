@@ -275,8 +275,23 @@ class TermUtil::Terminal
     @events << Event::Prompt.new
   end
 
+  # Where the main screen's cursor was at the last OSC 133 D: the end of
+  # the last command's output.
+  @output_end : Pin? = nil
+
+  # :nodoc:
+  # Returns where the last command's output ended (OSC 133 D) when that
+  # is in *list*, for captures.
+  def output_end(list : PageList) : Pin?
+    @output_end if list.same?(main.list)
+  end
+
   private def command_finished(code : Int32?) : Nil
     @screen.mark_failed if code && code != 0
+    list = main.list
+    @output_end.try { |pin| list.untrack(pin) }
+    ref = list[main.cursor.y]
+    @output_end = list.track(Pin.new(ref.page, ref.row, main.cursor.x))
     @events << Event::CommandFinished.new(code, @command_line)
   end
 
@@ -384,8 +399,8 @@ class TermUtil::Terminal
   end
 
   # Returns the text the last command printed: from the last row marked
-  # as output (OSC 133 C) up to the prompt after it or the cursor; nil
-  # without marks.
+  # as output (OSC 133 C) up to where the command finished (OSC 133 D),
+  # the prompt after it or the cursor; nil without marks.
   def last_command_output : String?
     list = main.list
     ref = list[main.cursor.y]
@@ -402,6 +417,17 @@ class TermUtil::Terminal
     while (nxt = list.offset(stop, 1)) && !nxt.flags.prompt? && list.index(nxt) <= list.active_top + main.cursor.y
       stop = nxt
     end
-    text_between(list, start, 0, stop, list.cols - 1)
+    col = list.cols - 1
+    if (pin = @output_end) && list.index(start) <= (at = list.index(pin.ref)) <= list.index(stop)
+      # the command finished on that row, at that column
+      if pin.col > 0
+        stop, col = pin.ref, pin.col - 1
+      elsif at == list.index(start)
+        return ""
+      else
+        stop = list.offset(pin.ref, -1) || stop
+      end
+    end
+    text_between(list, start, 0, stop, col)
   end
 end
