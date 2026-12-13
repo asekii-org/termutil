@@ -64,6 +64,23 @@ describe TermUtil::Terminal do
     end
   end
 
+  describe "command lines in OSC 133 C" do
+    it "reads cmdline_url and the %q quoting of cmdline, and forgets them at the next prompt" do
+      lines = [] of String?
+      t = term
+      t.feed("\e]133;A\a$ \e]133;C;cmdline_url=echo%20a%3Bb%20%C3%A9\a\e]133;D;0\a")
+      t.command_line.should eq "echo a;b é"
+      t.feed("\e]133;A\a$ \e]133;C;cmdline=echo\\ \\'x\\'\\ \\\"y\\\"\\ a\\;b\a\e]133;D;0\a")
+      t.command_line.should eq %(echo 'x' "y" a;b)
+      t.feed("\e]133;A\a$ \e]133;C;cmdline=$'ls\\n\\tdone \\x41\\101\\u00e9' 'q;r' \"s\\\"t\"\a\e]133;D;1\a")
+      t.command_line.should eq "ls\n\tdone AAé q;r s\"t"
+      t.feed("\e]133;A\a$ \e]133;C\a\e]133;D;0\a")
+      t.command_line.should be_nil
+      t.each_event { |ev| lines << ev.command_line if ev.is_a?(TermUtil::Terminal::Event::CommandFinished) }
+      lines.should eq ["echo a;b é", %(echo 'x' "y" a;b), "ls\n\tdone AAé q;r s\"t", nil]
+    end
+  end
+
   describe "VS Code shell integration (OSC 633)" do
     it "marks prompts, output and exit codes like OSC 133" do
       t = term(20, 5)

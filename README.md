@@ -617,8 +617,9 @@ terminal/pointer.cr, terminal/multi_cursor.cr, terminal/smooth_scroll.cr)
                              `session.path`
   badge : String             the badge format the program set (OSC 1337
                              SetBadgeFormat), `""` without one
-  command_line : String?     the command line the shell reported (OSC 633 E),
-                             nil before
+  command_line : String?     the command line the shell reported (OSC 633 E,
+                             or 133 C cmdline_url= / cmdline=), nil before
+                             one and from the next prompt on
   #click_prompt(col : Int32, row : Int32) : Bool
                              sends a left click at *col*, *row* to a shell
                              that asked for clicks in its prompt (OSC 133 A

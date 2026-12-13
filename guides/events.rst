@@ -108,8 +108,12 @@ Shell integration
 Shells that send OSC 133 or VS Code's OSC 633 mark their prompts,
 commands and output. The terminal sends ``Prompt`` at each prompt (A)
 and ``CommandFinished`` when a command ends (D). ``exit_code`` is nil
-when the shell sent none; ``command_line`` is the line from OSC 633 E,
-also kept in ``Terminal#command_line``.
+when the shell sent none; ``command_line`` is the line the shell
+reported for that command: OSC 633 E, or OSC 133 C with
+``cmdline_url=`` (UTF-8, %-escaped, as fish 4 and asekii's scripts send
+it) or ``cmdline=`` (quoted as ``printf %q`` quotes, as kitty's scripts
+send it; it runs to the end of the mark). ``Terminal#command_line``
+keeps it until the next prompt.
 
 .. code-block:: crystal
 

@@ -94,7 +94,9 @@ class TermUtil::Terminal
     osc_reply(false) { |io| io << "52;" << targets << ';' << Base64.strict_encode(text) }
   end
 
-  # Returns the command line the shell reported (OSC 633 E), nil before.
+  # Returns the command line the shell reported for the command running
+  # (OSC 633 E, or OSC 133 C with `cmdline_url` or `cmdline`); nil before
+  # one, and again from the next prompt on.
   getter command_line : String? = nil
 
   # How the shell takes clicks in its prompt (OSC 133 A `click_events`):
@@ -103,7 +105,9 @@ class TermUtil::Terminal
 
   # OSC 133: shell integration marks. `A` starts a prompt (`k=s` a
   # secondary one), `P` marks one more prompt line, `B` ends the prompt,
-  # `C` starts the output, `D;code` ends the command.
+  # `C` starts the output (with the command line as `cmdline_url=`,
+  # %-escaped UTF-8, or as `cmdline=`, quoted as printf %q quotes, which
+  # runs to the end), `D;code` ends the command.
   private def osc_mark(arg : String) : Nil
     kind, _, rest = arg.partition(';')
     case kind
@@ -126,9 +130,124 @@ class TermUtil::Terminal
       when "k=i"        then @screen.mark(RowFlags::Prompt)
       when "k=s", "k=c" then @screen.mark(RowFlags::SecondaryPrompt)
       end
-    when "C" then @screen.mark(RowFlags::Output)
+    when "C"
+      @screen.mark(RowFlags::Output)
+      output_started(rest)
     when "D" then command_finished(rest.split(';').first?.try(&.to_i?))
     end
+  end
+
+  # Takes the command line from the options of an OSC 133 C mark.
+  private def output_started(options : String) : Nil
+    until options.empty?
+      option, _, rest = options.partition(';')
+      if option.starts_with?("cmdline_url=")
+        @command_line = URI.decode(option.lchop("cmdline_url=")).scrub
+      elsif option.starts_with?("cmdline=")
+        # %q quoting escapes `;`, so the line runs to the end.
+        @command_line = shell_unquote(options.lchop("cmdline=")).scrub
+        return
+      end
+      options = rest
+    end
+  end
+
+  # Undoes the quoting printf %q gives *text* in bash and zsh: backslash
+  # escapes, '...', "..." and ANSI-C $'...'.
+  private def shell_unquote(text : String) : String
+    bytes = IO::Memory.new
+    reader = Char::Reader.new(text)
+    while reader.has_next?
+      c = reader.current_char
+      reader.next_char
+      case c
+      when '\\'
+        if reader.has_next?
+          bytes << reader.current_char
+          reader.next_char
+        end
+      when '\''
+        while reader.has_next? && reader.current_char != '\''
+          bytes << reader.current_char
+          reader.next_char
+        end
+        reader.next_char if reader.has_next?
+      when '"'
+        while reader.has_next? && reader.current_char != '"'
+          if reader.current_char == '\\' && reader.peek_next_char.in?('"', '\\', '$', '`')
+            reader.next_char
+          end
+          bytes << reader.current_char
+          reader.next_char
+        end
+        reader.next_char if reader.has_next?
+      when '$'
+        if reader.has_next? && reader.current_char == '\''
+          reader.next_char
+          reader = ansi_c(reader, bytes)
+        else
+          bytes << c
+        end
+      else
+        bytes << c
+      end
+    end
+    String.new(bytes.to_slice)
+  end
+
+  # Reads an ANSI-C quoted string up to its closing quote into *bytes*;
+  # returns the reader past it (`Char::Reader` is a struct).
+  private def ansi_c(reader : Char::Reader, bytes : IO::Memory) : Char::Reader
+    while reader.has_next?
+      c = reader.current_char
+      reader.next_char
+      return reader if c == '\''
+      unless c == '\\' && reader.has_next?
+        bytes << c
+        next
+      end
+      e = reader.current_char
+      reader.next_char
+      case e
+      when 'a'      then bytes.write_byte(7)
+      when 'b'      then bytes.write_byte(8)
+      when 'e', 'E' then bytes.write_byte(27)
+      when 'f'      then bytes.write_byte(12)
+      when 'n'      then bytes.write_byte(10)
+      when 'r'      then bytes.write_byte(13)
+      when 't'      then bytes.write_byte(9)
+      when 'v'      then bytes.write_byte(11)
+      when 'c'
+        if reader.has_next?
+          bytes.write_byte(reader.current_char.ord.to_u8! & 0x1f)
+          reader.next_char
+        end
+      when '0'..'7'
+        n, reader = digits(reader, e.to_i, 8, 2)
+        bytes.write_byte(n.to_u8!)
+      when 'x'
+        n, reader = digits(reader, 0, 16, 2)
+        bytes.write_byte(n.to_u8!)
+      when 'u', 'U'
+        n, reader = digits(reader, 0, 16, e == 'u' ? 4 : 8)
+        bytes << (n.in?(0..0x10ffff) && !n.in?(0xd800..0xdfff) ? n.unsafe_chr : Char::REPLACEMENT)
+      else
+        bytes << e
+      end
+    end
+    reader
+  end
+
+  # Reads up to *count* more digits in *base* after *value*; returns the
+  # number and the reader past them.
+  private def digits(reader : Char::Reader, value : Int32, base : Int32, count : Int32) : {Int32, Char::Reader}
+    count.times do
+      d = reader.has_next? ? reader.current_char.to_i?(base) : nil
+      break unless d
+      value = value * base + d
+      reader.next_char
+    end
+    {value, reader}
   end
 
   # OSC 633 (VS Code): `A`, `B`, `C` and `D;code` as in OSC 133,
@@ -149,6 +268,7 @@ class TermUtil::Terminal
   end
 
   private def prompt_started : Nil
+    @command_line = nil
     @screen.mark(RowFlags::Prompt)
     drop_statuses { |s| !s.state.done? && !s.state.error? }
     prune_resumes
